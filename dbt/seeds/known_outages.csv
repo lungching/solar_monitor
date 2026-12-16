@@ -1,0 +1,2 @@
+outage_id,system_id,source,metric_id,start_local,end_local,start_utc_offset_hours,end_utc_offset_hours,action,note
+1,2107,irradiance,,2024-10-17 16:40:00,2024-10-19 12:10:00,,,annotate,"POA sends no rows for about 44 hours while the inverters run normally. Intervals in this window already fail completeness, so nothing extra is excluded."

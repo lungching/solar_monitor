@@ -1,0 +1,29 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Files written by the Dagster landing assets: one Parquet per source CSV with the
+      original columns and values, and the flattened metadata per system.
+    meta:
+      external_location: "read_parquet('{{ var('raw_dir') }}/{name}.parquet')"
+    tables:
+      - name: 2107_electrical
+        description: 24 inverters, 5 per inverter (DC/AC current, voltage, AC power), 5-minute.
+      - name: 2107_environment
+        description: Ambient temperature (F), wind speed (mph), wind direction, 15-minute samples.
+      - name: 2107_irradiance
+        description: Plane-of-array irradiance, 5-minute. Many night rows are missing.
+      - name: 2107_meter_15m
+        description: Revenue meter AC power, 15-minute.
+      - name: 2107_metadata_metrics
+        description: One row per metric from the system's metadata JSON.
+
+  - name: pvlib
+    description: Tables written by the Python (pvlib) Dagster assets.
+    schema: pvlib
+    tables:
+      - name: solar_position
+        description: Sun position for each system and 15-minute interval, at the interval midpoint.
+      - name: modeled_output
+        description: pvlib's modeled cell temperature, DC and AC power per system and 15-minute interval.

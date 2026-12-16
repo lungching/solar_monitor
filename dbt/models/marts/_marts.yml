@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: fct_meter_reconciliation_daily
+    description: Daily inverter-sum energy against the revenue meter.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, local_date]
+  - name: fct_performance_15m
+    description: Measured against modeled AC power per 15-minute interval, with why an interval is excluded.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, interval_start_utc]
+    columns:
+      - name: exclusion_reason
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [night, known_outage, model_inputs_incomplete, measured_incomplete]
+  - name: fct_performance_daily
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, local_date]
+  - name: fct_performance_monthly
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, month]

@@ -1,0 +1,29 @@
+system_id,metric_id,role,status,note
+2107,149574,poa_irradiance,primary,Only POA sensor at the site.
+2107,149575,ambient_temperature,primary,Only ambient temperature sensor (weather station ws_fss_1).
+2107,149576,wind_speed,primary,Only wind speed sensor (weather station ws_fss_1).
+2107,149578,meter_ac_power,reference,Revenue meter. Used only to reconcile the inverter sum; not a model input.
+2107,149583,inverter_ac_power,member,
+2107,149588,inverter_ac_power,member,
+2107,149593,inverter_ac_power,member,
+2107,149598,inverter_ac_power,member,
+2107,149603,inverter_ac_power,member,
+2107,149608,inverter_ac_power,member,
+2107,149613,inverter_ac_power,member,
+2107,149618,inverter_ac_power,member,
+2107,149623,inverter_ac_power,member,
+2107,149628,inverter_ac_power,member,
+2107,149633,inverter_ac_power,member,
+2107,149638,inverter_ac_power,member,
+2107,149643,inverter_ac_power,member,
+2107,149648,inverter_ac_power,member,
+2107,149653,inverter_ac_power,member,
+2107,149658,inverter_ac_power,member,
+2107,149663,inverter_ac_power,member,
+2107,149668,inverter_ac_power,member,
+2107,149673,inverter_ac_power,member,
+2107,149678,inverter_ac_power,member,
+2107,149683,inverter_ac_power,member,
+2107,149688,inverter_ac_power,member,
+2107,149693,inverter_ac_power,member,
+2107,149698,inverter_ac_power,member,

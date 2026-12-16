@@ -1,0 +1,150 @@
+# Decisions log
+
+One entry per architecture or modeling decision: what was decided, why, and what else was considered. Newest entries go at the bottom. If a decision is reversed, add a new entry that points to the old one instead of editing it.
+
+Entries 1 to 8 were made in an earlier claude.ai conversation and recorded here on 2026-12-08.
+
+## 1. Use Solar Data Prize systems 2107 and 9068
+
+- **Decision:** model systems 2107 (fixed tilt, Arbuckle, CA) and 9068 (single-axis tracker, Kersey, CO).
+- **Why:** both have on-site irradiance and temperature sensors, so expected output can be modeled from measured conditions. The PVOutput-sourced systems in the PVDAQ catalog (such as 10010) have only AC power. A fixed system and a tracker also show the pipeline handles different system types.
+- **Considered:** PVOutput-sourced catalog systems; rejected for lack of sensor data.
+
+## 2. DuckDB with dbt-duckdb, orchestrated by Dagster
+
+- **Decision:** DuckDB as the warehouse, dbt-duckdb for transformations, Dagster for orchestration.
+- **Why:** free with no expiring trial, reads Parquet and CSV directly, and handles time-series work well. Saves the Snowflake trial for certification study. The dbt models can be ported to Snowflake later as part of that study. Dagster's asset model fits a pipeline where pvlib sits between dbt layers.
+- **Considered:** Snowflake (trial time limit), Airflow (Mike already knows it; Dagster adds a new skill and suits asset-based pipelines).
+
+## 3. pandas, not polars
+
+- **Decision:** use pandas for Python data work.
+- **Why:** pvlib takes and returns pandas objects, so polars would mean converting back and forth.
+
+## 4. Layered pipeline with pvlib outside dbt
+
+- **Decision:** raw Parquet landing with values untouched, then dbt staging, then a pvlib Dagster asset, then dbt marts. The pvlib asset reads staged data from DuckDB and writes modeled output to a table that dbt treats as a source.
+- **Why:** keeps raw data reproducible and auditable, keeps SQL transformations in dbt, and keeps Python modeling in Python. dbt Python models on DuckDB would be awkward for pvlib.
+- **Considered:** pvlib inside dbt as Python models.
+
+## 5. Model from measured POA with PVWatts
+
+- **Decision:** feed measured plane-of-array irradiance to pvlib `pvwatts_dc` and `pvwatts_ac`.
+- **Why:** measured POA skips transposition and weather-data lookups, which removes two sources of model error and keeps the pvlib step simple while learning it.
+- **Considered:** modeling from GHI or NSRDB weather data with transposition.
+
+## 6. Inverter AC sum as the modeling target
+
+- **Decision:** the target is the sum of inverter AC power. The revenue meter is used only for a reconciliation test.
+- **Why:** the 9068 meter has a 39-day outage (2024-02-28 to 2024-04-08) while the inverters ran normally, and its night readings and phase voltages need special handling.
+- **Considered:** the revenue meter as the target.
+
+## 7. 15-minute grid, keep all raw data
+
+- **Decision:** model on a 15-minute grid. Land all 16 months of 9068 raw and filter in dbt with an `analysis_year` variable.
+- **Why:** 15 minutes matches the coarsest source (2107 meter). Keeping raw data whole means the analysis window can change without re-ingesting.
+
+## 8. Join metadata to columns on metric ID
+
+- **Decision:** match metadata to CSV columns on the numeric metric ID at the end of each column name, not the full name.
+- **Why:** metadata keys and CSV headers sometimes differ in spelling (`inv_15_ac_power_iinv_149653` vs `inv_15_ac_power_inv_149653`). The ID is stable.
+
+## 9. Local time with DST for both systems (2026-12-08)
+
+- **Decision:** 2107 timestamps are America/Los_Angeles and 9068 timestamps are America/Denver, both with daylight saving. Localize with `ambiguous="NaT"`.
+- **Why:** both skip the spring-forward hour on 2024-03-10, and the implied UTC offset from irradiance against solar transit shifts by an hour between winter and summer. Neither file repeats the fall-back hour, so ambiguous times can't be assigned reliably.
+- **Considered:** fixed UTC offsets; ruled out by the spring-forward gaps.
+
+## 10. Timestamps mark interval starts, decided per system (2026-12-09)
+
+- **Decision:** treat both systems' timestamps as interval-start ("left-aligned"): a reading stamped 12:05 covers 12:05 to 12:10, and the 15-minute period 12:00 to 12:15 holds the readings stamped 12:00, 12:05 and 12:10. Record the convention per system in the `systems` seed, so either system can change on its own if new evidence appears.
+- **Why, 2107:** confirmed by data. A model-free comparison of the 15-minute revenue meter with the 5-minute inverter sum (`bin/meter_alignment_test.py`) shows the meter value stamped T covers T to T+15 (best offset 14.3 minutes, 14 to 16 in every month). The 5-minute file fits start-labeled averages or single readings, not interval ends. The metadata says `time_interval: L`.
+- **Why, 9068:** provisional, from its metadata alone (`time_interval: L`). It has no 15-minute file, so the meter test can't be run. The two systems were collected at different sites by different people, so 2107's result is not treated as evidence for 9068.
+- **Considered:** interval-end labels, suggested by the 5-minute files starting at 00:05; ruled out for 2107 by the meter test, which also shows the 00:05 start only reflects where the export window began. A clear-sky shift test (`bin/interval_label_test.py`) was inconclusive: the model's geometry error at 2107 is larger than the effect being measured.
+
+## 11. Six dbt seeds for hand-maintained facts and choices (2026-12-09)
+
+- **Decision:** seeds hold facts and choices; logic lives in models; tunable thresholds (such as the reconciliation tolerance or how many readings make a complete 15-minute period) are dbt vars. Six seeds:
+  - `systems`: one row per site, identity only (location, elevation, timezone, mount type).
+  - `sources`: one row per data file: interval length, label convention, and the evidence for the convention.
+  - `system_parameters`: model inputs in long format (`system_id, parameter, value, unit, provenance, note`), with provenance `metadata`, `inferred` or `assumed`. A model pivots it to one row per system for the pvlib asset.
+  - `sensor_roles`: which metric IDs fill each role (`poa_irradiance`, `module_temp`, `inverter_ac_power` and so on) with a status (`primary`, `backup`, `member`, `reference`, `excluded`) and a note, required for primary, backup and excluded. Sensors not listed are ignored.
+  - `known_outages`: annotated outages only, each with a scope and one action per row (`annotate`, `exclude_from_reconciliation`, `exclude_from_performance`, `exclude_all`).
+  - `sentinel_values`: placeholder codes to null in staging, matched by sensor type and value within a tolerance. Raw data keeps the original values.
+- **Why:**
+  - `sources` is separate from `systems` because interval length and label convention vary by file (2107's meter is 15-minute; the evidence for decision 10 differs by file).
+  - Long format for parameters means every model input states where it came from, so assumptions such as 2107's temperature coefficient are visible.
+  - `sensor_roles` records only choices on top of the landed metadata, instead of copying the metadata into a hand-maintained list.
+  - `known_outages` holds only outages that change behavior or need explaining; ordinary gaps are found by a coverage model rather than listed by hand.
+  - A dead sensor is excluded in `sensor_roles`, not handled value by value in `sentinel_values` (9068 thermocouple 149730 reads 3276.7 in all but 14 of its rows).
+- **Timestamps in seeds:** local clock time, matching the raw files and how people read them, converted to UTC in staging with `systems.timezone`. An optional `utc_offset` column disambiguates the repeated fall-back hour, and a dbt test fails on any seed timestamp in an ambiguous hour without an offset or in a skipped spring-forward hour.
+- **Considered:** interval and label columns on `systems`; extra columns on `systems` for model parameters; a hand-built list of every sensor; listing every gap in `known_outages`; UTC timestamps in seeds.
+
+## 12. dbt project and Dagster code side by side in the repo (2026-12-10)
+
+- **Decision:** the dbt project lives in a top-level `dbt/` folder; the Dagster code lives in the Python package under `src/solar_monitor/`. Dagster finds the dbt project through one path setting.
+- **Why:** this is a portfolio project, so a reviewer should see the tools and find the SQL at a glance. A standalone dbt project also runs without Dagster (`cd dbt && dbt build`) and moves as-is for the planned Snowflake port; dbt-aware editors and linters find it without configuration.
+- **Considered:** the dbt project inside the Python package (`src/solar_monitor/dbt_project/`). It ships as one unit and resolves paths more robustly, which helps managed multi-location Dagster deployments, but it buries the SQL inside Python source and couples dbt to the package.
+
+## 13. Local storage under a git-ignored data/ folder (2026-12-10)
+
+- **Decision:** landed Parquet goes in `data/raw/`, the DuckDB database file in `data/warehouse/`, and the source downloads stay in `data/solar_prize_winners/`. All of `data/` is git-ignored. A download asset that fetches the source files from OEDI comes after the skeleton works, so anyone can rebuild the project from a clone.
+- **Why:** the source CSVs are about 430 MB and are public and re-downloadable; they should never enter git history. Keeping every data file under one ignored folder makes that a single rule.
+
+## 14. Metadata lands as an untouched JSON copy plus a flattened, checked table (2026-12-10)
+
+- **Decision:** two landing assets per system. `raw_metadata_json` copies the metadata JSON byte for byte into the raw layer. `metadata_metrics` flattens that copy in Python into Parquet, one row per metric. Dagster asset checks run on the flattened table: its row count equals the number of metrics in the JSON, every field of every metric is present, and every CSV column's metric ID is found in it.
+- **Why:** the JSON is nested dictionaries keyed by name, easy to flatten in Python and awkward in SQL. Keeping the untouched copy means a flattening bug loses nothing: fix it and re-run from the copy. The checks catch such bugs at landing, before dbt reads anything; the metric-ID check also catches mismatches like the metadata key `inv_15_ac_power_iinv_149653` versus the CSV header `inv_15_ac_power_inv_149653`.
+- **Considered:** landing only the raw JSON and flattening it in dbt (fully raw, but fiddly SQL); flattening during landing with no untouched copy (a flattening bug would leave no faithful raw record to compare against).
+
+## 15. Dagster assets written as plain Python (2026-12-10)
+
+- **Decision:** define assets as decorated Python functions (`@asset`, `@multi_asset`, asset checks) and connect dbt with `@dbt_assets` from `dagster-dbt`, all listed in one `Definitions` object. Assets write their own Parquet files and tables (no IO managers), returning metadata such as row counts and date ranges.
+- **Why:** plain Python is explicit and easy to follow in review: where each asset's data goes and how the pieces connect is visible in the code. It also suits learning Dagster from an Airflow background. Writing data explicitly fits dbt, which reads from known paths and tables.
+- **Considered:** Dagster's YAML-driven components (less code to scaffold the dbt connection, but generated behavior is less visible); IO managers for storage (convenient in pure-Python pipelines, but they hide where data lives).
+
+## 16. Long staging, pivoted to wide before pvlib (2026-12-10)
+
+- **Decision:** dbt staging unpivots every raw measurement file into one long model, `stg_measurements`: one row per system, metric ID and interval, keeping `raw_value` beside the cleaned `value`. Only sensors listed in `sensor_roles` and not excluded are kept. Seed-driven rules (sentinels, exclusions, unit conversion, label-to-UTC interval) are applied there once, joined on metric ID. Intermediate models aggregate to the 15-minute grid, combine sensors within each role (sum, median, or primary with backup fallback, decided by status), and pivot to one wide row per system per interval for the pvlib asset.
+- **Why:** each cleaning rule is written once for every file and system, so adding a system or sensor is mostly seed rows rather than SQL. Generic tests by sensor type cover every sensor automatically, and coverage and data-quality summaries are simple group-bys. Unlisted sensors stay in the raw Parquet if they are needed later.
+- **Considered:** wide staging models per file (closer to the raw files and easier to read one file at a time, but every rule repeats per column, or is generated by Jinja into SQL that is hard to review). Costs accepted: long rows are harder to eyeball (the wide intermediate model serves that), about 4M staging rows across both systems, numeric values only, and one extra pivot step.
+
+## 17. Sun position as its own stored Python asset (2026-12-10)
+
+- **Decision:** a Python asset, `solar_position`, computes sun position with pvlib for each system and 15-minute interval and writes it to a DuckDB table that dbt reads as a source. Columns: `system_id`, `interval_start_utc`, `position_time_utc` (the interval midpoint under the system's label convention), and apparent `solar_elevation_deg`, `solar_zenith_deg` and `solar_azimuth_deg`. It holds only the physics: night and low-sun rules are comparisons in dbt models against dbt vars.
+- **Why:** two data-quality rules need sun position before the model runs (filling 2107's missing night irradiance with 0, and leaving night out of performance marts). dbt can't run pvlib, and dbt reads only tables. A separate asset keeps those rules in dbt, visible, instead of hiding them inside the pvlib step. The table is small (about 80k rows for both systems) and fully derived, so it can be rebuilt at any time.
+- **Considered:** filling night zeros inside the pvlib asset (simpler, but hides a data-quality rule inside modeling); an `is_night` column (would put a threshold in Python instead of a dbt var).
+
+## 18. Sampled weather is interpolated to interval midpoints (2026-12-15)
+
+- **Decision:** files whose readings are instantaneous get the label convention `sample` in the `sources` seed (2107's environment file: the metadata gives `aggregation_type: sample`). Their sensors are not averaged into 15-minute intervals. Instead, `int_sensor_15m` draws a straight line between consecutive samples and takes its value at each interval's midpoint, which equals the line's average over the interval. Only rows on the file's real update cadence count as samples (`update_interval_minutes` in `sources`; 60 for 2107's weather, whose 15-minute rows repeat each hourly value). An interval is null when its neighbouring samples are more than var `max_interpolation_gap_minutes` (120) apart. Staging still holds the rows exactly as logged.
+- **Why:** 2107's ambient temperature and wind change only on the hour. Holding each value for an hour leaves it up to 52 minutes stale, and the error has a sign that follows the time of day (cold in the morning, warm in the evening), so it would bias the model differently in mornings and afternoons. Daytime temperature changes a median of 1.2 °C an hour, up to 7 °C, and cell temperature follows ambient roughly one for one. The midpoint matches the 15-minute averages it is compared with and the `solar_position` convention (decision 17).
+- **Assumption:** each :00 value is a reading taken at :00, as the metadata says. If it were an average of the hour before, the right placement would be 30 minutes earlier; the data cannot tell the two apart.
+- **Considered:** holding each hourly value for its four intervals (the data as logged); interpolating to interval starts (keeps logged values on their own rows, but every row would describe a moment 7.5 minutes before the middle of the window its power covers).
+
+## 19. Night fill within a sensor's span, and dbt split around Python assets (2026-12-15)
+
+- **Night fill:** when the sun is below var `night_elevation_deg` at an interval's midpoint, a POA sensor's missing readings count as 0: the interval value is the sum of its readings over the number expected, and the interval is complete. This applies only between the sensor's first and last reading. A missing reading in daylight stays missing.
+  - **Why:** 2107's logger drops night irradiance rows, but usually only 1 or 2 of an interval's 3, so filling only intervals with no readings left most nights incomplete (POA was 84% complete; now 99.5% before Nov 1). Limiting the fill to the sensor's own span stops it inventing zeros after a file ends: the 15-minute grid runs to Nov 30 because the environment and meter files do, while the irradiance file ends Nov 1.
+  - **Considered:** filling only intervals with no readings at all (the first version).
+- **dbt split around Python assets:** the dbt project is loaded into Dagster as more than one asset definition, cut at each Python asset: `dbt_staging` (seeds and staging), then `solar_position`, then `dbt_downstream` (intermediate and marts). The pvlib model asset will add one more cut, between intermediate and marts. Steps run one at a time (multiprocess executor, `max_concurrent: 1`).
+  - **Why:** Dagster runs each asset definition as one step, so one dbt definition can't run both before and after a Python asset in the same run. DuckDB allows one writing process at a time, and dbt and the Python assets share one database file, so parallel steps would fail on the lock. Each step still gets its own process, so a crash stays contained.
+  - **Considered:** the in-process executor (also serial, but one crash ends the whole run); a database per layer (allows parallel writes, but splits the warehouse for little gain at this size).
+
+## 20. 2107 model settings: SAPM cell temperature, PVWatts DC and AC (2026-12-16)
+
+- **Decision:** `modeled_output` runs three pvlib steps per 15-minute interval, with parameters from `system_parameters`:
+  - cell temperature: `temperature.sapm_cell` with the open rack, glass/polymer coefficients (a = -3.56, b = -0.075, deltaT = 3; assumed);
+  - DC: `pvsystem.pvwatts_dc` at 893 kW and gamma_pdc -0.004/°C (assumed), scaled by DC losses (`dc_losses_pct`, assumed; see the open item below);
+  - AC: `inverter.pvwatts` with nominal efficiency 0.96 (PVWatts default, assumed), clipping at 720 kW (inferred from data: each of the 24 inverters flattens at 30.0 kW, the datasheet maximum, instead of the 27.6 kW nominal).
+  An interval is modeled only when POA, ambient and wind are all complete; otherwise its outputs are null. A missing parameter stops the asset.
+- **Why:** SAPM is the conventional companion to PVWatts and has published coefficients for this mounting. On 2107's inputs, PVsyst, Faiman and SAPM agree within about ±1% of DC energy (Ross, which ignores wind, is 1.6% lower), which is small against the other uncertainties. 2107 has no module temperature sensor, so no model can be validated there. Using 720 kW rather than 662 kW matches the clipping visible in the data.
+- **Considered:** PVsyst (the yield-report standard; -0.6% energy vs SAPM), Faiman (IEC 61853; +0.8%), Ross/NOCT (no wind; -1.6%), Fuentes (needs mounting geometry not available), Prilliman thermal lag (built for 1-5 minute data; small at 15 minutes).
+- **Open:** DC losses are currently the PVWatts default 14.08%, which includes 3% for availability; 11.42% (the same default without availability) is proposed, because outage intervals are already excluded.
+
+## 21. 2107 DC losses: PVWatts defaults without availability, 11.42% (2026-12-16)
+
+- **Decision:** `dc_losses_pct` for 2107 is 11.42%, from `pvlib.pvsystem.pvwatts_losses(availability=0)`: the PVWatts default categories (soiling 2, shading 3, mismatch 2, wiring 2, connections 0.5, light-induced degradation 1.5, nameplate 1, combined multiplicatively) without the 3% availability term. Marked assumed. Settles the open item in decision 20.
+- **Why:** availability stands for downtime. The performance marts already exclude outage and incomplete intervals, so keeping it would count downtime twice. This is a principled removal, not tuning the losses until the performance index reaches 1.0.
+- **Considered:** the full PVWatts default of 14.08%; fitting losses to the data (would make the performance index 1.0 by construction and hide what it should measure).
+- **Later:** run the model across a range of losses, and estimate site-specific losses (shading from terrain and imagery) where possible.

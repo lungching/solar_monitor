@@ -1,0 +1,92 @@
+version: 2
+
+seeds:
+  - name: systems
+    description: One row per PV system. Identity only.
+    config:
+      column_types: {system_id: integer, latitude: double, longitude: double, altitude_m: double}
+    columns:
+      - name: system_id
+        data_tests: [unique, not_null]
+      - name: timezone
+        data_tests: [not_null]
+
+  - name: sources
+    description: One row per data file, with its interval length and timestamp label convention.
+    config:
+      column_types: {system_id: integer, interval_minutes: integer, update_interval_minutes: integer}
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, source]
+    columns:
+      - name: label_convention
+        description: "start: a reading covers its stamp to the next. end: the interval before its stamp. sample: an instantaneous reading at its stamp."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [start, end, sample]
+      - name: update_interval_minutes
+        description: How often values actually change. Usually the row interval; 60 for 2107's environment file, whose 15-minute rows repeat each hourly value.
+        data_tests: [not_null]
+      - name: interval_minutes
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 5, 15]
+
+  - name: system_parameters
+    description: Model parameters in long format, each with its provenance.
+    config:
+      column_types: {system_id: integer, value: double}
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, parameter]
+    columns:
+      - name: provenance
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [metadata, inferred, assumed]
+
+  - name: sensor_roles
+    description: Which sensors fill each role, and how. Sensors not listed are ignored.
+    config:
+      column_types: {system_id: integer, metric_id: integer, note: varchar}
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id]
+    columns:
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [primary, backup, member, reference, excluded]
+
+  - name: known_outages
+    description: Annotated outages only, one action per row. Ordinary gaps are found by coverage models.
+    config:
+      column_types:
+        outage_id: integer
+        system_id: integer
+        source: varchar
+        metric_id: integer
+        start_local: timestamp
+        end_local: timestamp
+        start_utc_offset_hours: double
+        end_utc_offset_hours: double
+    columns:
+      - name: outage_id
+        data_tests: [unique, not_null]
+      - name: action
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [annotate, exclude_from_reconciliation, exclude_from_performance, exclude_all]
+
+  - name: sentinel_values
+    description: Placeholder codes to null in staging, by sensor type, within a tolerance.
+    config:
+      column_types: {system_id: integer, sensor_type: varchar, value: double, tolerance: double, reason: varchar}

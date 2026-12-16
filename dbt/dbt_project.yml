@@ -1,0 +1,50 @@
+name: solar_monitor
+version: "0.1.0"
+config-version: 2
+profile: solar_monitor
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+# Thresholds and tunable choices live here as vars (decision 11).
+vars:
+  # Where the landing assets write Parquet, relative to this folder.
+  raw_dir: "../data/raw"
+  # Negative POA readings at or above this value are clipped to 0 and flagged.
+  # Readings below it are left alone so the range test catches them.
+  poa_negative_clip_min: -20
+  # Sun elevation (degrees, at the interval midpoint) below which an interval is night.
+  night_elevation_deg: 0
+  # Share of expected readings a sensor needs for a complete 15-minute interval
+  # (0.66 means 2 of 3 five-minute readings).
+  min_reading_fraction: 0.66
+  # Longest gap between two samples that interpolation may bridge (minutes).
+  max_interpolation_gap_minutes: 120
+  # Plausible ranges after cleaning, by role, in canonical units.
+  sensor_ranges:
+    poa_irradiance: [0, 1600]
+    ambient_temperature: [-40, 55]
+    wind_speed: [0, 60]
+    module_temperature: [-40, 90]
+  # Accepted band for the median daily inverter-to-meter energy ratio.
+  reconciliation_ratio_min: 1.0
+  reconciliation_ratio_max: 1.03
+
+seeds:
+  solar_monitor:
+    +schema: seeds
+
+models:
+  solar_monitor:
+    +materialized: table
+    staging:
+      +schema: staging
+    intermediate:
+      +schema: intermediate
+    marts:
+      +schema: marts
+
+flags:
+  send_anonymous_usage_stats: false

@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: int_sensor_15m
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, interval_start_utc]
+  - name: int_role_15m
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, role, interval_start_utc]
+  - name: int_outage_intervals
+  - name: int_model_inputs_15m
+    description: Model inputs, one row per system per 15-minute interval.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, interval_start_utc]
+    columns:
+      - name: solar_elevation_deg
+        data_tests: [not_null]
+  - name: int_system_parameters
+    columns:
+      - name: system_id
+        data_tests: [unique, not_null]

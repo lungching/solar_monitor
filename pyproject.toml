@@ -1,0 +1,28 @@
+[project]
+name = "solar-monitor"
+version = "0.1.0"
+description = "Modeled vs measured output for two PV plants: Dagster, dbt, DuckDB and pvlib"
+readme = "README.md"
+authors = [
+    { name = "Mike Burns", email = "mburns.lungching@gmail.com" }
+]
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "dagster>=1.13",
+    "dagster-dbt>=0.29",
+    "dagster-webserver>=1.13",
+    "dbt-core>=1.12",
+    "dbt-duckdb>=1.11",
+    "pandas>=3.1.0",
+    "polars>=2.1.0",
+    "pvlib>=0.16.1",
+    "pyarrow>=26.0.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.dagster]
+module_name = "solar_monitor.definitions"
+code_location_name = "solar_monitor"

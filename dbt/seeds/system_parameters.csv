@@ -1,0 +1,14 @@
+system_id,parameter,value,unit,provenance,note
+2107,dc_capacity_kw,893,kW,metadata,System power(kW DC).
+2107,ac_capacity_kw,662.4,kW,inferred,"Nominal: 24 ABB TRIO-27.6 inverters x 27.6 kW; the metadata has no AC rating. Not used by the model, which clips at ac_limit_kw."
+2107,ac_limit_kw,720,kW,inferred,"Where the plant clips: each inverter flattens at 30.0 kW (the datasheet maximum; 99.9th percentile of 15-minute values), x 24. The inverter sum peaks at 719.5 kW."
+2107,inverter_count,24,count,metadata,Inverters section.
+2107,module_count,2880,count,metadata,24 module groups x 120 Hyundai HiS-M310TI.
+2107,surface_tilt,25,deg,metadata,Mount 0.
+2107,surface_azimuth,180,deg,metadata,Mount 0.
+2107,gamma_pdc,-0.004,1/degC,assumed,"Typical mono-Si power temperature coefficient. The HiS-M310TI datasheet value is not confirmed."
+2107,dc_losses_pct,11.42,pct,assumed,"PVWatts default DC losses without the 3% availability term (pvlib pvwatts_losses(availability=0)): soiling 2, shading 3, mismatch 2, wiring 2, connections 0.5, LID 1.5, nameplate 1. Outage intervals are already excluded, so availability would count downtime twice. Not specific to this plant."
+2107,eta_inv_nom,0.96,fraction,assumed,"PVWatts default nominal inverter efficiency. The TRIO-27.6 datasheet value is not used."
+2107,sapm_a,-3.56,,assumed,"SAPM cell temperature, open rack glass/polymer: mono-Si backsheet modules on a ground-mount rack."
+2107,sapm_b,-0.075,s/m,assumed,"SAPM cell temperature, open rack glass/polymer (wind coefficient)."
+2107,sapm_delta_t,3,degC,assumed,"SAPM cell temperature, open rack glass/polymer (cell minus back-of-module at 1000 W/m2)."

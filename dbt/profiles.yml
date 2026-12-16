@@ -1,0 +1,12 @@
+# dbt reads this file because it sits in the project folder.
+# The path is relative to this folder; Dagster runs dbt from here too.
+solar_monitor:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('SOLAR_MONITOR_DUCKDB', '../data/warehouse/solar_monitor.duckdb') }}"
+      threads: 1
+      settings:
+        TimeZone: UTC
+        memory_limit: 1GB

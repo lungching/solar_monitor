@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: stg_metadata_metrics
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id]
+
+  - name: stg_measurements
+    description: One row per reading of every listed sensor, cleaned and on UTC intervals (decision 16).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, interval_start_utc]
+    columns:
+      - name: interval_start_utc
+        description: UTC start of the reading's interval (for samples, the reading time).
+      - name: raw_value
+        description: The landed value, untouched.
+      - name: value
+        description: After sentinel nulling, unit conversion and clipping.
+        data_tests:
+          - value_in_role_range
+      - name: qc_flag
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [sentinel, clipped_negative]
+
+  - name: stg_known_outages
+    columns:
+      - name: outage_id
+        data_tests: [unique]
+
+  - name: stg_interval_spine_15m
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, interval_start_utc]
