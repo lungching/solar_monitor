@@ -19,6 +19,8 @@ select
     spine.interval_start_utc,
     {{ utc_to_local('spine.interval_start_utc', 'sys.timezone') }} as interval_start_local,
     sun.solar_elevation_deg,
+    sun.solar_zenith_deg,
+    sun.solar_azimuth_deg,
     sun.solar_elevation_deg < {{ var('night_elevation_deg') }} as is_night,
     {% for role, column in inputs %}
     max(r.value) filter (where r.role = '{{ role }}') as {{ column }},

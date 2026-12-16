@@ -21,7 +21,7 @@ Run from the repo root after the pipeline has landed the raw Parquet:
 
 import numpy as np
 import pandas as pd
-from pvlib import irradiance, temperature
+from pvlib import iam, irradiance, temperature
 from pvlib.location import Location
 
 RAW = "data/raw/"
@@ -71,11 +71,21 @@ def clearsky_1min(start, end):
     return sp, cs
 
 
-def poa_1min(sp, cs, tilt, azimuth):
-    poa = irradiance.get_total_irradiance(
+def poa_1min(sp, cs, tilt, azimuth, reflection=False):
+    """Clear-sky POA on a plane. With reflection=True, the light a glass-covered surface
+    actually absorbs: beam scaled by pvlib's physical IAM at its angle of incidence,
+    diffuse by the matching hemispherical averages."""
+    parts = irradiance.get_total_irradiance(
         tilt, azimuth, sp["apparent_zenith"], sp["azimuth"],
         cs["dni"], cs["ghi"], cs["dhi"], model="isotropic",
-    )["poa_global"]
+    )
+    if not reflection:
+        return parts["poa_global"].fillna(0).clip(lower=0)
+    aoi = irradiance.aoi(tilt, azimuth, sp["apparent_zenith"], sp["azimuth"])
+    diffuse = iam.marion_diffuse("physical", surface_tilt=tilt)
+    poa = (parts["poa_direct"] * iam.physical(aoi)
+           + parts["poa_sky_diffuse"] * diffuse["sky"]
+           + parts["poa_ground_diffuse"] * diffuse["ground"])
     return poa.fillna(0).clip(lower=0)
 
 
