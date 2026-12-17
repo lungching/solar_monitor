@@ -17,6 +17,9 @@ vars:
   poa_negative_clip_min: -20
   # Sun elevation (degrees, at the interval midpoint) below which an interval is night.
   night_elevation_deg: 0
+  # Sun elevation (degrees) below which daytime intervals are left out of performance
+  # metrics: the POA sensor, GTI-DIRINT and reflection models are least reliable there.
+  min_performance_elevation_deg: 10
   # Share of expected readings a sensor needs for a complete 15-minute interval
   # (0.66 means 2 of 3 five-minute readings).
   min_reading_fraction: 0.66

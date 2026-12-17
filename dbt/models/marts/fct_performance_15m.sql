@@ -1,5 +1,6 @@
 -- Measured inverter AC power against the pvlib model, per system and 15-minute interval.
--- An interval is usable for performance when it is daytime, the model ran (all inputs
+-- An interval is usable for performance when the sun is at least
+-- var min_performance_elevation_deg high, the model ran (all inputs
 -- complete), the inverter sum is complete, and no known_outages window marked
 -- exclude_from_performance or exclude_all touches a role the comparison uses.
 
@@ -42,6 +43,7 @@ joined as (
         e.outage_id as excluded_by_outage_id,
         case
             when i.is_night then 'night'
+            when i.solar_elevation_deg < {{ var('min_performance_elevation_deg') }} then 'low_sun'
             when e.outage_id is not null then 'known_outage'
             when not coalesce(m.is_modeled, false) then 'model_inputs_incomplete'
             when not i.inverter_ac_kw_complete then 'measured_incomplete'

@@ -12,6 +12,7 @@ select
     count(*) filter (where not is_night) as daylight_intervals,
     count(*) filter (where is_usable) as usable_intervals,
     usable_intervals / nullif(daylight_intervals, 0) as usable_fraction,
+    count(*) filter (where exclusion_reason = 'low_sun') as low_sun_intervals,
     count(*) filter (where exclusion_reason = 'known_outage') as outage_intervals,
     count(*) filter (where exclusion_reason = 'model_inputs_incomplete') as inputs_incomplete_intervals,
     count(*) filter (where exclusion_reason = 'measured_incomplete') as measured_incomplete_intervals

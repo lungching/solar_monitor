@@ -21,3 +21,11 @@ dbt/.user.yml
 # Dagster local instance
 .dagster_home/
 .tmp_dagster_home_*/
+
+# Personal and session notes, kept out of the public repo
+CLAUDE.md
+claude_conv.txt
+notes/handoff.md
+notes/tour.html
+solar_explor.ipynb
+solar_model.ipynb

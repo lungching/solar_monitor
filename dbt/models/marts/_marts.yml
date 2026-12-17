@@ -18,7 +18,7 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [night, known_outage, model_inputs_incomplete, measured_incomplete]
+                values: [night, low_sun, known_outage, model_inputs_incomplete, measured_incomplete]
   - name: fct_performance_daily
     data_tests:
       - unique_combination_of_columns:
