@@ -7,6 +7,18 @@ models:
       - unique_combination_of_columns:
           arguments:
             combination_of_columns: [system_id, metric_id, local_date]
+  - name: fct_tracker_health_daily
+    description: Tracker health per tracker per day, with the modeled energy its pointing cost (decision 27).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, local_date]
+    columns:
+      - name: day_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not_expected, no_data, tracking, block_event, misaligned, stuck]
   - name: fct_meter_reconciliation_daily
     description: Daily inverter-sum energy against the revenue meter.
     data_tests:

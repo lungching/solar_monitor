@@ -10,6 +10,13 @@
 -- the model to the strings that were working, so measured against it tests the model
 -- rather than the equipment. Scaling the plant-level AC output is an approximation when
 -- the model clips: a working inverter still clips at its own share of ac_limit_kw.
+--
+-- Trackers (decisions 26 and 27): modeled_ac_kw is the expected plant, every tracker at
+-- the plant's median angle with row shading. tracker_misalignment_kw is what misaligned
+-- trackers cost against that (negative when pointing off happens to dodge shade), and
+-- row_shading_kw what rows shading each other cost. Both are 0 for a fixed plant.
+-- modeled_available_ac_kw starts from the measured tracker angles, so it reflects every
+-- hardware state the pipeline sees.
 
 with inputs as (
     select * from {{ ref('int_model_inputs_15m') }}
@@ -34,7 +41,7 @@ hardware as (
         avg(case when st.status = 'off' then 1 else 0 end) as inverters_off_fraction,
         avg(case
             when st.status = 'off' then 0
-            else 1 - h.strings_producing / h.strings_per_inverter
+            else coalesce(1 - h.strings_producing / h.strings_per_inverter, 0)
         end) as strings_missing_fraction
     from {{ ref('int_inverter_status_15m') }} as st
     join {{ ref('int_inverter_health_daily') }} as h using (system_id, metric_id, local_date)
@@ -58,10 +65,15 @@ joined as (
         m.modeled_dc_kw,
         m.modeled_ac_kw,
         m.modeled_ac_kw_sensor_plane,
+        m.modeled_ac_kw_measured_angles,
+        m.modeled_ac_kw_no_row_shading,
+        m.modeled_ac_kw - m.modeled_ac_kw_measured_angles as tracker_misalignment_kw,
+        m.modeled_ac_kw_no_row_shading - m.modeled_ac_kw as row_shading_kw,
         hw.inverters_off_fraction,
         hw.strings_missing_fraction,
         1 - hw.inverters_off_fraction - hw.strings_missing_fraction as available_fraction,
-        m.modeled_ac_kw * (1 - hw.inverters_off_fraction - hw.strings_missing_fraction) as modeled_available_ac_kw,
+        m.modeled_ac_kw_measured_angles
+            * (1 - hw.inverters_off_fraction - hw.strings_missing_fraction) as modeled_available_ac_kw,
         coalesce(m.is_modeled, false) as is_modeled,
         p.ac_limit_kw,
         m.modeled_ac_kw >= p.ac_limit_kw * 0.999 as is_modeled_clipping,

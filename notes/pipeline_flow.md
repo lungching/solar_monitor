@@ -24,8 +24,9 @@ The whole asset graph from source files to marts, with the data shape at each st
                                                   │   ▼
                                                   ├► int_role_15m        LONG  (sensors combined per role)
                                                   │
-                                                  └► int_inverter_status_15m ──► int_inverter_health_daily
-                                                                          (off / producing; strings working per day)
+                                                  ├► int_inverter_status_15m ──► int_inverter_health_daily
+                                                  │                       (off / producing; strings working per day)
+                                                  └► int_tracker_status_15m   (each tracker against the plant's median angle)
                                                       │
                                                       ▼
                                                int_model_inputs_15m     WIDE  (pivot: one row per system per interval)
@@ -35,7 +36,7 @@ The whole asset graph from source files to marts, with the data shape at each st
    │                                                  │
    ▼  dbt ────────────────────────────────────────────────────────────────────────────────
                                                fct_performance_15m  ──► fct_performance_daily / _monthly
-                                               fct_inverter_health_daily
+                                               fct_inverter_health_daily, fct_tracker_health_daily
                                                fct_meter_reconciliation
                                                fct_data_quality (from stg_measurements)
 ```
@@ -94,6 +95,7 @@ The night-fill rule for 2107 irradiance needs sun elevation; see question 1 belo
   - a completeness flag per input.
 
   This is also the table to query when you want to eyeball the data.
+- **`int_tracker_status_15m`** (decision 27). Each tracker per interval against the plant's median angle: `tracking`, `misaligned`, `stuck`, `no_data` or `not_expected`, and whether its whole block was off at once.
 - **`int_inverter_status_15m`** and **`int_inverter_health_daily`** (decision 24). Each inverter's status per interval (`off`, `producing`, `not_expected`, `no_data`) and its working strings per day, graded against the same day's other inverters. An off inverter's 0 kW stays a valid reading; the status is what marks it.
 
 ### 5. Model (Dagster, Python, pvlib)
@@ -111,6 +113,7 @@ It writes `system_id`, `interval_start_utc`, `cell_temp_c`, `modeled_dc_kw` and 
 - **`fct_performance_15m`**: measured against modeled for each interval, with ratio and difference. Flags come from `known_outages` (decision 11 actions) and from input completeness.
 - **`fct_performance_daily`, `fct_performance_monthly`**: energy (kWh) measured against modeled, and performance ratio. They exclude `exclude_from_performance` windows, night, and incomplete intervals, and report how much was excluded. They also split out energy lost to inverters off and strings down, and report `hardware_adjusted_index` (measured against the model scaled to working strings) beside `performance_index`.
 - **`fct_inverter_health_daily`**: each inverter's day status, working strings and modeled energy lost, for monitoring.
+- **`fct_tracker_health_daily`**: each tracker's day status and the modeled energy its pointing cost (decision 27).
 - **`fct_meter_reconciliation`**: inverter sum against meter, excluding `exclude_from_reconciliation` windows. The test checks that the median ratio stays within a band, with the band set as a dbt var.
 - **`fct_data_quality`**: coverage per metric per month, built directly from `stg_measurements`. It counts sentinels nulled, values clipped and intervals missing. This is the long shape paying off: one `group by`.
 

@@ -9,7 +9,8 @@
 
 {% set summed_roles = ['inverter_ac_power'] %}
 
-with sensors as (
+-- Used twice; not materialized, so each use streams (decision 27 added 224 trackers).
+with sensors as not materialized (
     select * from {{ ref('int_sensor_15m') }}
 ),
 

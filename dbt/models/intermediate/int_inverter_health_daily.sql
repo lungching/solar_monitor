@@ -14,6 +14,8 @@
 -- A day with fewer than var health_min_intervals graded intervals (cloudy, or the
 -- inverter off) is not graded, and the last graded count carries forward
 -- (strings_source = 'carried'); before the first graded day, all strings count.
+-- A system without strings_per_inverter (9068) gets off / partly_off / healthy only:
+-- strings_producing is null.
 
 with status as (
     select * from {{ ref('int_inverter_status_15m') }}
@@ -64,7 +66,7 @@ counted as (
         p.strings_per_inverter::int as strings_per_inverter,
         -- DuckDB's greatest() and least() skip nulls, so an ungraded day needs the case.
         case
-            when o.level is not null
+            when o.level is not null and p.strings_per_inverter is not null
                 then least(greatest(round(o.level * p.strings_per_inverter), 1), p.strings_per_inverter)::int
         end as strings_graded
     from own as o
@@ -82,7 +84,11 @@ carried as (
             ),
             strings_per_inverter
         ) as strings_producing,
-        case when strings_graded is not null then 'graded' else 'carried' end as strings_source
+        case
+            when strings_per_inverter is null then null
+            when strings_graded is not null then 'graded'
+            else 'carried'
+        end as strings_source
     from counted
 )
 

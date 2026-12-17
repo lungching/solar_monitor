@@ -10,7 +10,10 @@ with lost as (
         st.metric_id,
         sum(
             perf.modeled_ac_kw / p.inverter_count * 0.25
-            * case when st.status = 'off' then 1 else 1 - h.strings_producing / h.strings_per_inverter end
+            * case
+                when st.status = 'off' then 1
+                else coalesce(1 - h.strings_producing / h.strings_per_inverter, 0)
+            end
         ) filter (where perf.is_usable) as lost_kwh
     from {{ ref('int_inverter_status_15m') }} as st
     join {{ ref('int_inverter_health_daily') }} as h using (system_id, metric_id, local_date)

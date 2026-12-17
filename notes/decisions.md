@@ -171,3 +171,74 @@ Entries 1 to 8 were made in an earlier claude.ai conversation and recorded here 
 - **Why:** 2107's monthly index fell from 1.07 in May to 0.91 in September because inverters were switched off (`inv_14` most of June to September) and strings dropped out (`bin/seasonal_dip_test.py`). Daily levels cluster at sixths: 5,120 graded inverter-days at 6/6, 911 at 5/6, 194 at 4/6. Over the year that cost 50.7 MWh to inverters off and 42.0 MWh to strings down. With hardware split out, each month matches its sun-path twin (Sep 1.080, Mar 1.077), so `hardware_adjusted_index` tests the model and `performance_index` tests the plant.
 - **Considered:** marking 0 kW readings incomplete (drops whole plant intervals and hides downtime); excluding only off inverters (misses strings, the larger loss in Sep and Oct); a seasonal healthy level instead of same-day peers (mistook summer heat for missing strings); modeling each inverter separately (more exact under clipping, but it needs per-inverter DC capacity the metadata doesn't give).
 - **Limits:** the same-day reference assumes most inverters are healthy on any day. Scaling plant-level modeled AC by available strings is approximate when the model clips. Hardware-adjusted, the index sits at 1.07-1.11, so the model underpredicts by about 9% (losses or the sensor): still open.
+
+## 25. 9068 sensors: pad 2 POA, three thermocouples, a stuck-value rule, no meter (2026-12-17)
+
+- **Decision:**
+  - POA comes from pad 2's temperature-compensated reading (149726), with pad 1's (149724) as backup. The raw readings are excluded: compensation changes values by under 1%.
+  - A new staging rule nulls stuck values (`qc_flag = 'stuck'`): for roles in var `stuck_value_roles` (POA), a reading that repeats unchanged for at least var `stuck_min_minutes` (60) while above var `stuck_min_value` (50 W/m2).
+  - Tracker angles of exactly 0.0 are a sentinel (no reading).
+  - Module temperature is the median of the three working thermocouples. Pad 2 sensor 1 (3276.7 on every row) is excluded.
+  - The revenue meter is excluded, so 9068 has no meter reconciliation.
+- **Why:**
+  - Pad 1 freezes: it holds one value for an hour or more on 129 days from May 2024 (7,832 readings; for example, 853.5 W/m2 all afternoon on 2024-09-25). Pad 2 never does, and it tracks inverter output slightly more steadily (`bin/explore_9068.py`).
+  - When a whole tracker block reads exactly 0.0 while the plant sits past 20 degrees, its inverter's output doesn't change, so 0.0 isn't a position (`bin/tracker_blocks_test.py`).
+  - The meter matches inverter 1 alone from February to July 2024, reads up to 14,000 kW in August, 0 in October and negative at midday in November and December.
+- **Considered:**
+  - Averaging the pads: it blends in pad 1's frozen values and hides their disagreement. Pad 2/pad 1 runs from 1.05 in January to 0.98 in September.
+  - Reconciling the meter against inverter 1 for February to July only: too little trust in a meter that misbehaves the rest of the year.
+
+## 26. 9068 row-to-row shading modeled, ground coverage ratio fitted at 0.37 (2026-12-17)
+
+- **Decision:**
+  - For a single-axis plant, `modeled_output` removes the shaded share of each tracker's direct light. The share comes from `pvlib.shading.shaded_fraction1d`, using the tracker's angle and `gcr = 0.37` (inferred).
+  - DC losses for 9068 drop PVWatts' generic 3% shading term: 8.68%, also without availability.
+  - `modeled_ac_kw_no_row_shading` and the marts' `row_shading_kwh` report what shading costs.
+- **Why:**
+  - 9068's trackers don't backtrack: they sit at -60 or +59.6 degrees from sunrise to about 9 am and from about 3:30 pm to sunset, so rows shade each other at low sun. The POA sensors ride above the shade and can't see it.
+  - Without shading, the model's error at sun elevations of 3-30 degrees is 403 kW RMSE. With linear shading at GCR 0.37 it is 246 kW (`bin/row_shading_fit.py`, fitted interval by interval). Measured/modeled is now 0.90-0.95 at every hour from 6 am to 7 pm, where it was 0.65 at 6 am before.
+  - Row shading costs 1.3-2.6% of monthly energy.
+- **Considered:**
+  - A stepped loss, where any shade removes all direct light (CdTe modules have no bypass diodes). A first fit on hourly medians favoured it, but medians hid partly shaded intervals. Fitted interval by interval it is far worse; the best stepped variant, 4 steps, ties linear.
+  - Excluding the shaded hours: that drops the hours where 9068 loses the most and leaves the loss unmeasured.
+  - The GCR is not in the metadata; site imagery could confirm it later.
+
+## 27. Tracker angles from the data, and tracker health (2026-12-17)
+
+- **Decision:**
+  - The model uses measured tracker angles, not pvlib's tracking model. The plant's angle is the median across its 224 trackers each interval (`int_model_inputs_15m.tracker_angle_deg`).
+  - `int_tracker_status_15m` classifies each tracker per interval against that median:
+    - `tracking`: within var `tracker_misaligned_deg` (10).
+    - `misaligned`: farther off.
+    - `stuck`: farther off and not moving while the plant moves.
+    - `no_data` and `not_expected` (night).
+    - `is_block_event`: at least var `tracker_block_event_share` (half) of its block is off at once.
+  - `modeled_output` models every tracker at its own angle. `modeled_ac_kw` keeps every tracker at the median (the expected plant), while `modeled_ac_kw_measured_angles` uses each one's own angle. It also writes `pvlib.tracker_irradiance_15m`: each tracker's effective irradiance relative to the median, wherever it differs by more than 0.1%.
+  - The marts report:
+    - `tracker_misalignment_kwh`.
+    - `fct_tracker_health_daily`, with a day status per tracker (`stuck` and `misaligned` count only outside block events) and the modeled energy lost.
+    - `hardware_adjusted_index`, which now starts from the measured angles.
+- **Why:**
+  - Measured angles capture this plant's real control (no backtracking, ±60 degree limits) without extra parameters, and they make tracker faults visible.
+  - Blocks behave as units. Block 1.1 ran about 14 degrees ahead of the plant from 2024-03-25 to 2024-06-06, and inverter 1 fell 1.3% against inverter 2 (`bin/tracker_blocks_test.py`), which also shows that blocks 1.x feed inverter 1.
+  - A few trackers fail on their own: 2.2-246 and 2.1-227 were stuck on 70-100 days each.
+  - Over 16 months, pointing cost about 33 MWh (0.3%): block events 24 MWh, individual trackers 8 MWh.
+- **Considered:**
+  - pvlib's `singleaxis` angles: they need settings tuned to this plant, and they can't show faults.
+  - Grading trackers by block only: that would miss single stuck trackers.
+- **Limits:**
+  - Shading is computed from each tracker's own angle, as if its neighbours matched.
+  - Inverter health for 9068 has no string count (`strings_per_inverter` unset), so it reports only off and partly off. That still finds inverter 2 off for 10 days and partly off on 23, which cost 147 MWh.
+
+## 28. 9068 model path: sensor plane on the trackers, cell temperature from thermocouples (2026-12-17)
+
+- **Decision:**
+  - A `systems` seed column picks each system's path: `mount_type` (`fixed` or `single_axis`) and `cell_temperature_method` (`ambient_wind` or `module`). The model asset checks the parameters each path needs.
+  - For 9068:
+    - The sensor plane is the median tracker plane.
+    - The sensor's own reflection isn't undone (`sensor_iam_correction = 0`). Its Class A thermopile pyranometers respond almost ideally at any angle; 2107 keeps the correction (1).
+    - Cell temperature is `sapm_cell_from_module` (deltaT 3, glass/glass).
+    - The AC limit is 3,808 kW (inferred: each inverter tops out at about 1,904 kW).
+    - The temperature coefficient is -0.28 %/C (metadata).
+- **Why:** both pads read 700-900 W/m2 at 8 am with the sun 11-17 degrees up, so they are on the trackers. 9068 has measured back-of-module temperatures and no wind data.
+- **Result:** performance index 0.927 and hardware-adjusted 0.945 over 16 months, flat across the day. The model runs about 5% high for 9068, where it runs about 9% low for 2107. Not yet explained; the 2025 months run lower than the same months in 2024.

@@ -2,7 +2,7 @@ version: 2
 
 seeds:
   - name: systems
-    description: One row per PV system. Identity only.
+    description: One row per PV system. Identity, plus the two choices that pick the model's path.
     config:
       column_types: {system_id: integer, latitude: double, longitude: double, altitude_m: double}
     columns:
@@ -10,6 +10,18 @@ seeds:
         data_tests: [unique, not_null]
       - name: timezone
         data_tests: [not_null]
+      - name: mount_type
+        description: "fixed: one array plane from system_parameters. single_axis: each tracker's measured angle."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [fixed, single_axis]
+      - name: cell_temperature_method
+        description: "ambient_wind: SAPM from ambient temperature and wind. module: SAPM from back-of-module thermocouples."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ambient_wind, module]
 
   - name: sources
     description: One row per data file, with its interval length and timestamp label convention.

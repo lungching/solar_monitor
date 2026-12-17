@@ -42,13 +42,19 @@ class SourceFile:
         return RAW_DIR / f"{self.table_name}.parquet"
 
 
-SYSTEM_IDS = [2107]
+SYSTEM_IDS = [2107, 9068]
 
 SOURCE_FILES = [
     SourceFile(2107, "electrical", "2107_electrical_data_2024.csv"),
     SourceFile(2107, "environment", "2107_environment_data_2024.csv"),
     SourceFile(2107, "irradiance", "2107_irradiance_data_2024.csv"),
     SourceFile(2107, "meter_15m", "2107_meter_15m_data_2024.csv"),
+    # 9068 also publishes acvolt_curr and dc_combiner files; nothing downstream uses them.
+    SourceFile(9068, "ac_power", "9068_ac_power_data_20240101_20250430.csv"),
+    SourceFile(9068, "environment", "9068_environment_data_20240101_20250430.csv"),
+    SourceFile(9068, "irradiance", "9068_irradiance_data_20240101_20250430.csv"),
+    SourceFile(9068, "meter", "9068_meter_data_20240101_20250430.csv"),
+    SourceFile(9068, "tracker", "9068_tracker_data_20240101_20250430.csv"),
 ]
 
 

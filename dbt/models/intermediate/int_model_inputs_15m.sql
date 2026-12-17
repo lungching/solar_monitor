@@ -1,5 +1,5 @@
 -- One row per system per 15-minute interval: the roles pivoted to columns, plus sun
--- elevation. This is what the pvlib model reads, and the easiest table to eyeball.
+-- elevation. tracker_angle_deg is the median across a tracking plant's trackers. This is what the pvlib model reads, and the easiest table to eyeball.
 
 {% set inputs = [
     ('poa_irradiance', 'poa_wm2'),
@@ -8,6 +8,7 @@
     ('module_temperature', 'module_temp_c'),
     ('inverter_ac_power', 'inverter_ac_kw'),
     ('meter_ac_power', 'meter_kw'),
+    ('tracker_angle', 'tracker_angle_deg'),
 ] %}
 
 with roles as (

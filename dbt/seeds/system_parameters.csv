@@ -16,3 +16,18 @@ system_id,parameter,value,unit,provenance,note
 2107,sensor_azimuth,189.5,deg,inferred,"POA sensor azimuth fitted to clear-day POA shapes at tilt 25, with glass reflection (bin/geometry_test.py; 189-191.5 in every month): about 14 degrees west of the array."
 2107,albedo,0.25,fraction,assumed,"Ground reflectance; pvlib default for open ground."
 2107,strings_per_inverter,6,count,inferred,"Not in the metadata. Each inverter's daily output per unit of POA, relative to the same day's other inverters, clusters at sixths (bin/seasonal_dip_test.py): 4,006 inverter-days at 6/6, 691 at 5/6, 132 at 4/6, with valleys between."
+2107,sensor_iam_correction,1,flag,inferred,"1 = undo the POA sensor's glass reflection before decomposing (decision 22): light lost at low sun follows the sensor's angle of incidence (bin/morning_excess_test.py)."
+9068,dc_capacity_kw,4738,kW,metadata,System power(kW DC): 40320 x 117.5 W CdTe modules.
+9068,ac_capacity_kw,3820,kW,metadata,"2 inverters x 1,910 kW. Not used by the model, which clips at ac_limit_kw."
+9068,ac_limit_kw,3808,kW,inferred,"Where the plant clips: each inverter tops out at about 1,904 kW (maximum 1,904; 99.9th percentile 1,896-1,897), x 2."
+9068,inverter_count,2,count,metadata,Inverters section.
+9068,module_count,40320,count,metadata,Modules section: CdTe 117.5 W.
+9068,gamma_pdc,-0.0028,1/degC,metadata,Module temperature coefficient of maximum power: -0.28 %/C.
+9068,dc_losses_pct,8.68,pct,assumed,"PVWatts default DC losses without availability and shading (pvlib pvwatts_losses(availability=0, shading=0)): soiling 2, mismatch 2, wiring 2, connections 0.5, LID 1.5, nameplate 1. Row-to-row shading is modeled from tracker geometry instead (decision 26), and outages are excluded, so neither generic term applies."
+9068,eta_inv_nom,0.96,fraction,assumed,PVWatts default nominal inverter efficiency; the inverter model is not in the metadata.
+9068,sapm_delta_t,3,degC,assumed,"SAPM cell minus back-of-module temperature at 1000 W/m2, open rack glass/glass (CdTe modules are glass/glass). Cell temperature comes from the thermocouples (sapm_cell_from_module)."
+9068,axis_tilt,0,deg,metadata,Mount 0: single-axis tracker with tilt 0.
+9068,axis_azimuth,180,deg,metadata,"Mount 0 azimuth 180. With this axis, pvlib's rotation sign matches the data: negative faces east."
+9068,gcr,0.37,fraction,inferred,"Ground coverage ratio (module width / row pitch); not in the metadata. Fitted to measured power at low sun, interval by interval (bin/row_shading_fit.py): 0.36-0.38 fit best (RMSE 245 kW against 403 kW without shading)."
+9068,sensor_iam_correction,0,flag,assumed,"0 = use the POA reading as is. Both sensors are Class A thermopile pyranometers, whose domes respond almost ideally at any angle of incidence."
+9068,albedo,0.25,fraction,assumed,"Ground reflectance; pvlib default for open ground, as for 2107."

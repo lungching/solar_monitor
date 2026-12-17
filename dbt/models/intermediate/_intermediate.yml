@@ -46,7 +46,22 @@ models:
               arguments:
                 values: [not_expected, 'off', partly_off, strings_down, healthy]
       - name: strings_producing
-        data_tests: [not_null]
+        data_tests:
+          - not_null:
+              config:
+                where: strings_per_inverter is not null
+  - name: int_tracker_status_15m
+    description: Where each tracker pointed against the plant per 15-minute interval (decision 27).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, interval_start_utc]
+    columns:
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not_expected, no_data, tracking, stuck, misaligned]
   - name: int_system_parameters
     columns:
       - name: system_id

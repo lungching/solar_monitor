@@ -7,9 +7,14 @@
         '2107_environment',
         '2107_irradiance',
         '2107_meter_15m',
+        '9068_ac_power',
+        '9068_environment',
+        '9068_irradiance',
+        '9068_meter',
+        '9068_tracker',
     ]) }}
 {%- endmacro %}
 
 {% macro raw_system_ids() -%}
-    {{ return([2107]) }}
+    {{ return([2107, 9068]) }}
 {%- endmacro %}

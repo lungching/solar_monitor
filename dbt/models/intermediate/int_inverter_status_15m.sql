@@ -9,7 +9,7 @@
 -- is_graded_interval marks the bright, unclipped intervals int_inverter_health_daily
 -- uses to count working strings.
 
-with inverters as (
+with inverters as not materialized (
     select
         s.system_id,
         s.interval_start_utc,

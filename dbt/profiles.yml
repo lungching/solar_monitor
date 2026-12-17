@@ -9,4 +9,10 @@ solar_monitor:
       threads: 1
       settings:
         TimeZone: UTC
+        # Staging unpivots 30 million 9068 tracker readings, and medians over 224 trackers
+        # per interval can't spill. DuckDB spills other work to disk past this limit; each
+        # worker thread keeps its own buffers on top of it; not keeping insertion order
+        # lets large writes stream.
         memory_limit: 1GB
+        threads: 4
+        preserve_insertion_order: false

@@ -31,6 +31,18 @@ vars:
     ambient_temperature: [-40, 55]
     wind_speed: [0, 60]
     module_temperature: [-40, 90]
+    tracker_angle: [-65, 65]
+  # Stuck values: a reading of a listed role that repeats unchanged for at least
+  # stuck_min_minutes while above stuck_min_value is frozen, not measured, and is nulled
+  # (qc_flag 'stuck'). 9068's pad 1 holds one value for hours on 129 days.
+  stuck_value_roles: [poa_irradiance]
+  stuck_min_minutes: 60
+  stuck_min_value: 50
+  # Tracker health (decision 27): a tracker more than this many degrees from the plant's
+  # median angle is misaligned; stuck if it also didn't move while the plant did.
+  tracker_misaligned_deg: 10
+  # A block event: at least this share of a block's trackers misaligned at once.
+  tracker_block_event_share: 0.5
   # Inverter health (decision 24).
   # An inverter reading at or below this (kW) while the sun is up and its peers produce
   # is off. Off inverters report exactly 0.

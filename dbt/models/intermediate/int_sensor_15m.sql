@@ -16,7 +16,9 @@
 -- weather repeats each hourly value at :15, :30 and :45. The interval is null when the
 -- two neighbouring samples are more than var max_interpolation_gap_minutes apart.
 
-with measurements as (
+-- CTEs used more than once are marked not materialized: DuckDB would otherwise hold
+-- each whole in memory, and 9068's trackers alone are 30 million readings.
+with measurements as not materialized (
     select m.*, src.update_interval_minutes
     from {{ ref('stg_measurements') }} as m
     join {{ ref('sources') }} as src using (system_id, source)
@@ -32,7 +34,7 @@ sensors as (
     group by all
 ),
 
-grid as (
+grid as not materialized (
     select
         s.*,
         spine.interval_start_utc,

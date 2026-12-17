@@ -18,6 +18,18 @@ sources:
         description: Revenue meter AC power, 15-minute.
       - name: 2107_metadata_metrics
         description: One row per metric from the system's metadata JSON.
+      - name: 9068_ac_power
+        description: AC power of the two inverters and their eight modules, plus power factor, 5-minute.
+      - name: 9068_environment
+        description: Ambient temperature, four back-of-module thermocouples and 88 inverter temperatures, 5-minute.
+      - name: 9068_irradiance
+        description: Two POA pyranometers (pads 1 and 2) on the trackers, raw and temperature compensated, 5-minute.
+      - name: 9068_meter
+        description: Revenue meter power, current, voltage and power factor, 5-minute.
+      - name: 9068_tracker
+        description: Angle of each of the 224 trackers, 5-minute. Negative faces east.
+      - name: 9068_metadata_metrics
+        description: One row per metric from the system's metadata JSON.
 
   - name: pvlib
     description: Tables written by the Python (pvlib) Dagster assets.
@@ -27,3 +39,7 @@ sources:
         description: Sun position for each system and 15-minute interval, at the interval midpoint.
       - name: modeled_output
         description: pvlib's modeled cell temperature, DC and AC power per system and 15-minute interval.
+      - name: tracker_irradiance_15m
+        description: >
+          Per tracker and interval where its own angle changes what it absorbs by more than
+          0.1%, the ratio of its effective irradiance to a tracker at the plant's angle.
