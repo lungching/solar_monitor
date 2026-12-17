@@ -31,6 +31,22 @@ vars:
     ambient_temperature: [-40, 55]
     wind_speed: [0, 60]
     module_temperature: [-40, 90]
+  # Inverter health (decision 24).
+  # An inverter reading at or below this (kW) while the sun is up and its peers produce
+  # is off. Off inverters report exactly 0.
+  inverter_off_max_kw: 0.1
+  # POA (W/m2) above which every inverter is expected to produce.
+  inverter_expected_min_poa_wm2: 100
+  # Intervals used to grade strings: POA at least this (W/m2), every inverter reporting,
+  # and none clipping (within 2% of its share of ac_limit_kw).
+  health_min_poa_wm2: 600
+  # Fewer graded intervals than this in a day (an hour = 4) and the day is not graded;
+  # the last graded string count carries forward.
+  health_min_intervals: 4
+  # Same-day reference: this quantile of the inverters' output per POA.
+  health_peer_quantile: 0.8
+  # Each inverter's healthy level: this quantile of its own peer-relative values.
+  health_own_quantile: 0.9
   # Accepted band for the median daily inverter-to-meter energy ratio.
   reconciliation_ratio_min: 1.0
   reconciliation_ratio_max: 1.03

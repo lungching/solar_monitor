@@ -15,3 +15,4 @@ system_id,parameter,value,unit,provenance,note
 2107,sensor_tilt,25,deg,assumed,"POA sensor tilt. Not in the metadata; taken as the array tilt, since tilt is poorly constrained by the data (fitted values wander from 35 to 47.5)."
 2107,sensor_azimuth,189.5,deg,inferred,"POA sensor azimuth fitted to clear-day POA shapes at tilt 25, with glass reflection (bin/geometry_test.py; 189-191.5 in every month): about 14 degrees west of the array."
 2107,albedo,0.25,fraction,assumed,"Ground reflectance; pvlib default for open ground."
+2107,strings_per_inverter,6,count,inferred,"Not in the metadata. Each inverter's daily output per unit of POA, relative to the same day's other inverters, clusters at sixths (bin/seasonal_dip_test.py): 4,006 inverter-days at 6/6, 691 at 5/6, 132 at 4/6, with valleys between."

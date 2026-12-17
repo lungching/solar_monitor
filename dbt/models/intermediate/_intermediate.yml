@@ -21,6 +21,32 @@ models:
     columns:
       - name: solar_elevation_deg
         data_tests: [not_null]
+  - name: int_inverter_status_15m
+    description: What each inverter was doing per 15-minute interval (decision 24).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, interval_start_utc]
+    columns:
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not_expected, 'off', producing, no_data]
+  - name: int_inverter_health_daily
+    description: Per inverter per day, whether it was off and how many strings worked (decision 24).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, local_date]
+    columns:
+      - name: day_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not_expected, 'off', partly_off, strings_down, healthy]
+      - name: strings_producing
+        data_tests: [not_null]
   - name: int_system_parameters
     columns:
       - name: system_id

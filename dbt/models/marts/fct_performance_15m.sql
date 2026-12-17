@@ -3,6 +3,13 @@
 -- var min_performance_elevation_deg high, the model ran (all inputs
 -- complete), the inverter sum is complete, and no known_outages window marked
 -- exclude_from_performance or exclude_all touches a role the comparison uses.
+--
+-- Hardware (decision 24): inverters_off_fraction and strings_missing_fraction are the
+-- shares of the plant's strings lost to inverters switched off and to strings down
+-- (int_inverter_status_15m, int_inverter_health_daily). modeled_available_ac_kw scales
+-- the model to the strings that were working, so measured against it tests the model
+-- rather than the equipment. Scaling the plant-level AC output is an approximation when
+-- the model clips: a working inverter still clips at its own share of ac_limit_kw.
 
 with inputs as (
     select * from {{ ref('int_model_inputs_15m') }}
@@ -18,6 +25,20 @@ excluded as (
     where action in ('exclude_from_performance', 'exclude_all')
       and role in ('poa_irradiance', 'ambient_temperature', 'wind_speed', 'module_temperature', 'inverter_ac_power')
     group by all
+),
+
+hardware as (
+    select
+        st.system_id,
+        st.interval_start_utc,
+        avg(case when st.status = 'off' then 1 else 0 end) as inverters_off_fraction,
+        avg(case
+            when st.status = 'off' then 0
+            else 1 - h.strings_producing / h.strings_per_inverter
+        end) as strings_missing_fraction
+    from {{ ref('int_inverter_status_15m') }} as st
+    join {{ ref('int_inverter_health_daily') }} as h using (system_id, metric_id, local_date)
+    group by st.system_id, st.interval_start_utc
 ),
 
 joined as (
@@ -37,6 +58,10 @@ joined as (
         m.modeled_dc_kw,
         m.modeled_ac_kw,
         m.modeled_ac_kw_sensor_plane,
+        hw.inverters_off_fraction,
+        hw.strings_missing_fraction,
+        1 - hw.inverters_off_fraction - hw.strings_missing_fraction as available_fraction,
+        m.modeled_ac_kw * (1 - hw.inverters_off_fraction - hw.strings_missing_fraction) as modeled_available_ac_kw,
         coalesce(m.is_modeled, false) as is_modeled,
         p.ac_limit_kw,
         m.modeled_ac_kw >= p.ac_limit_kw * 0.999 as is_modeled_clipping,
@@ -51,6 +76,7 @@ joined as (
     from inputs as i
     left join model as m using (system_id, interval_start_utc)
     left join excluded as e using (system_id, interval_start_utc)
+    left join hardware as hw using (system_id, interval_start_utc)
     join {{ ref('int_system_parameters') }} as p using (system_id)
 )
 

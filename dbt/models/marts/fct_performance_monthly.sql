@@ -6,6 +6,11 @@ select
     sum(measured_kwh) as measured_kwh,
     sum(modeled_kwh) as modeled_kwh,
     sum(measured_kwh) / nullif(sum(modeled_kwh), 0) as performance_index,
+    sum(inverters_off_kwh) as inverters_off_kwh,
+    sum(strings_missing_kwh) as strings_missing_kwh,
+    sum(modeled_available_kwh) as modeled_available_kwh,
+    sum(modeled_available_kwh) / nullif(sum(modeled_kwh), 0) as available_fraction,
+    sum(measured_kwh) / nullif(sum(modeled_available_kwh), 0) as hardware_adjusted_index,
     sum(poa_kwh_m2) as poa_kwh_m2,
     sum(usable_intervals) / nullif(sum(daylight_intervals), 0) as usable_fraction,
     count(*) as days

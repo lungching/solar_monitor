@@ -4,7 +4,7 @@
 {% set parameters = [
     'dc_capacity_kw', 'ac_limit_kw', 'dc_losses_pct', 'eta_inv_nom', 'gamma_pdc',
     'sapm_a', 'sapm_b', 'sapm_delta_t', 'surface_tilt', 'surface_azimuth',
-    'sensor_tilt', 'sensor_azimuth', 'albedo',
+    'sensor_tilt', 'sensor_azimuth', 'albedo', 'inverter_count', 'strings_per_inverter',
 ] %}
 
 select

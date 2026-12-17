@@ -1,6 +1,12 @@
 version: 2
 
 models:
+  - name: fct_inverter_health_daily
+    description: Inverter health per inverter per day, with the modeled energy lost (decision 24).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, local_date]
   - name: fct_meter_reconciliation_daily
     description: Daily inverter-sum energy against the revenue meter.
     data_tests:
