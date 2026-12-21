@@ -260,3 +260,43 @@ Entries 1 to 8 were made in an earlier claude.ai conversation and recorded here 
     - panel health is `hardware_adjusted_index`, read as a trend.
 - **Considered:** keeping the median angle as the expected plant. It is simpler and needs no inferred control settings, but it hides plant-wide pointing errors.
 - **Not settled:** the cause of the hour. It isn't a daylight-saving rule: nothing changed on 2024-03-10, the fixes came on different days, and the next winter is on time. Missing the November 2023 fall-back would fit, but the files start on 2024-01-01.
+
+## 30. 9068 combiner health: missing DC graded per combiner, fed into the hardware-adjusted index (2026-12-21)
+
+- **Decision:**
+  - Land `9068_dc_combiner`. Its 24 currents become sensors with role `combiner_current` (combiner `1.xx` feeds inverter 1, `2.xx` inverter 2). The voltages aren't used: within an inverter all combiners share one DC bus, so the current share is the power share. Voltages read about 6553.4 at night (a sentinel), which is moot while they stay unlanded in staging.
+  - `int_combiner_health_daily` grades each combiner each day, on the bright intervals where its inverter is graded (decision 24):
+    1. amps per W/m2 of POA;
+    2. `peer_relative`: that against the median of all the plant's combiners that day;
+    3. `reference`: the median `peer_relative` over the days within var `combiner_down_drop` of the combiner's 90th percentile. That is its healthy size; combiners differ from 0.79 to 1.22 of the median. A plain median would take a long outage for normal (1.07 and 1.10 ran about 10% low for ten months);
+    4. `raw_level` = `peer_relative / reference`, then `level` = `raw_level` against the median `raw_level` of the same inverter's live combiners that day. A shift the whole inverter shares (a tracker block that feeds it pointing off; inverter 1's unexplained spring dips) is not a combiner fault. Below `1 - combiner_down_drop` (0.95) the combiner is `down` and has lost `1 - level` of its DC; below `combiner_off_level` (0.1) it is `off`. Ungraded days carry the last level forward.
+  - A combiner whose reference is below `combiner_off_level` never worked in the data (`dead`; c2.01). Its size can't come from its own readings. The inverters have the same number of strings (1,344 each, metadata), so its share of its inverter is 1 minus the median, over graded days, of that inverter's AC per W/m2 with its live combiners scaled to full health, against the same for inverters with no dead combiner.
+  - Each inverter's missing DC is the size-weighted sum of its combiners' losses. For 9068 it fills `strings_missing_fraction` (a combiner loss is strings lost: a 10% step is about 11 of a combiner's 112 strings), which feeds `available_fraction` and `hardware_adjusted_index`. 2107 keeps its string counts.
+- **Why:**
+  - Steps are clear against noise: a healthy combiner's level moves about 1% from day to day; outages step 10-18% (1.09, 2.06, 2.08, 2.10, 2.12 for months) or to 0 (1.11 in November 2024).
+  - The pipeline saw none of this: 9068 has no string counts, so hardware-adjusted index treated every combiner as healthy.
+  - Single strings can't be counted, unlike 2107: one string is under 1% of a combiner.
+- **Inferred:** c2.01 carries about 6.2% of inverter 2 (3.1% of the plant). The monthly estimate ranges from 3% to 8.5% because inverter 1 runs lower against inverter 2 each spring (2024 and 2025) for a reason not yet found. Sizing it like the median combiner would give 8%.
+- **Result:** the combiner levels read as a maintenance log. On 2024-10-31, 1.03, 1.07, 1.08 and 1.10 were restored and 1.11 went off until 11-22; 1.02, 1.04, 1.05 and 1.12 were restored in January 2025. Missing DC costs 3.2-8.3% of modeled energy per month (481 MWh over 16 months, most of it c2.01). The hardware-adjusted index rises from 0.945 to 0.991, so with the equipment state accounted for the model is close for 9068; months range from 0.917 (April 2025) to 1.035.
+- **Considered:**
+  - Peers only within the inverter: a combiner's reference then follows its inverter's other faults and misses 1.07 and 1.10's ten-month step.
+  - Peers across the plant without the inverter shift: counts inverter-wide effects as combiner loss.
+  - Counting strings per combiner (too small to see); using the voltages (unnecessary within an inverter).
+
+## 31. 2107 keeps the PVWatts default losses; their effect is reported, not tuned (2026-12-21)
+
+- **Decision:** 2107 keeps `dc_losses_pct` 11.42 (PVWatts defaults without availability), `eta_inv_nom` 0.96 and `gamma_pdc` -0.40 %/C, all marked assumed. `bin/loss_sensitivity_2107.py` reports how the indexes move with them:
+
+  | Assumption | Performance index | Hardware-adjusted |
+  |---|---|---|
+  | As built (11.42%, 0.96, -0.40 %/C) | 1.007 | 1.089 |
+  | No shading term (8.42%) | 0.975 | 1.054 |
+  | No shading or soiling term (6.42%) | 0.955 | 1.033 |
+  | Full PVWatts default with availability (14.08%) | 1.038 | 1.122 |
+  | Inverter efficiency 0.98 (TRIO-27.6 class) | 0.987 | 1.067 |
+  | No shading term and efficiency 0.98 | 0.956 | 1.034 |
+  | Temperature coefficient -0.35 %/C | 0.996 | 1.077 |
+  | Temperature coefficient -0.45 %/C | 1.018 | 1.101 |
+
+- **Why:** the 2107 model runs about 9% low with healthy hardware. Plausible site-specific values (no shading found, a modern inverter) close most of that gap, but nothing measured pins them down, and fitting losses to make the index 1 would hide whatever else is wrong (sensor calibration is unknown). Defaults keep the model reproducible and the gap visible.
+- **Later:** the losses-range idea (site-specific shading from terrain and imagery, a loss slider) replaces this with estimates.

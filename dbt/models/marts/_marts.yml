@@ -7,6 +7,12 @@ models:
       - unique_combination_of_columns:
           arguments:
             combination_of_columns: [system_id, metric_id, local_date]
+  - name: fct_combiner_health_daily
+    description: Combiner health per combiner per day, with the modeled energy its missing DC cost (decision 30).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, local_date]
   - name: fct_tracker_health_daily
     description: Tracker health per tracker per day, with the modeled energy its pointing cost (decision 27).
     data_tests:

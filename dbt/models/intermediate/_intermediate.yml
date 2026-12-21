@@ -50,6 +50,32 @@ models:
           - not_null:
               config:
                 where: strings_per_inverter is not null
+  - name: int_combiner_health_daily
+    description: Per combiner per day, its level against its own healthy size and the share of its inverter's DC it lost (decision 30).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, local_date]
+    columns:
+      - name: day_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not_expected, dead, 'off', down, healthy]
+      - name: size_share
+        description: Share of the inverter's DC. A dead combiner is sized from inverter output; null means no healthy inverter to compare with.
+        data_tests: [not_null]
+      - name: lost_fraction
+        data_tests: [not_null]
+  - name: int_inverter_missing_dc_daily
+    description: Per inverter per day, the share of its DC not producing while it ran, from string counts or combiner currents (decisions 24 and 30).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, local_date]
+    columns:
+      - name: missing_dc_fraction
+        data_tests: [not_null]
   - name: int_tracker_status_15m
     description: Where each tracker pointed against the plant per 15-minute interval (decision 27).
     data_tests:

@@ -6,7 +6,8 @@
 --
 -- Hardware (decision 24): inverters_off_fraction and strings_missing_fraction are the
 -- shares of the plant's strings lost to inverters switched off and to strings down
--- (int_inverter_status_15m, int_inverter_health_daily). modeled_available_ac_kw scales
+-- (int_inverter_status_15m, int_inverter_missing_dc_daily: counted strings for 2107,
+-- combiner currents for 9068, decision 30). modeled_available_ac_kw scales
 -- the model to the strings that were working, so measured against it tests the model
 -- rather than the equipment. Scaling the plant-level AC output is an approximation when
 -- the model clips: a working inverter still clips at its own share of ac_limit_kw.
@@ -41,12 +42,9 @@ hardware as (
         st.system_id,
         st.interval_start_utc,
         avg(case when st.status = 'off' then 1 else 0 end) as inverters_off_fraction,
-        avg(case
-            when st.status = 'off' then 0
-            else coalesce(1 - h.strings_producing / h.strings_per_inverter, 0)
-        end) as strings_missing_fraction
+        avg(case when st.status = 'off' then 0 else h.missing_dc_fraction end) as strings_missing_fraction
     from {{ ref('int_inverter_status_15m') }} as st
-    join {{ ref('int_inverter_health_daily') }} as h using (system_id, metric_id, local_date)
+    join {{ ref('int_inverter_missing_dc_daily') }} as h using (system_id, metric_id, local_date)
     group by st.system_id, st.interval_start_utc
 ),
 

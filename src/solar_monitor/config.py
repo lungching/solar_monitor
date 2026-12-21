@@ -49,8 +49,9 @@ SOURCE_FILES = [
     SourceFile(2107, "environment", "2107_environment_data_2024.csv"),
     SourceFile(2107, "irradiance", "2107_irradiance_data_2024.csv"),
     SourceFile(2107, "meter_15m", "2107_meter_15m_data_2024.csv"),
-    # 9068 also publishes acvolt_curr and dc_combiner files; nothing downstream uses them.
+    # 9068 also publishes an acvolt_curr file; nothing downstream uses it.
     SourceFile(9068, "ac_power", "9068_ac_power_data_20240101_20250430.csv"),
+    SourceFile(9068, "dc_combiner", "9068_dc_combiner_data_20240101_20250430.csv"),
     SourceFile(9068, "environment", "9068_environment_data_20240101_20250430.csv"),
     SourceFile(9068, "irradiance", "9068_irradiance_data_20240101_20250430.csv"),
     SourceFile(9068, "meter", "9068_meter_data_20240101_20250430.csv"),

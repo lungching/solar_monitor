@@ -20,6 +20,8 @@ sources:
         description: One row per metric from the system's metadata JSON.
       - name: 9068_ac_power
         description: AC power of the two inverters and their eight modules, plus power factor, 5-minute.
+      - name: 9068_dc_combiner
+        description: DC current and voltage at the output of each of the 24 combiner boxes (1.xx feed inverter 1, 2.xx inverter 2), 5-minute. Voltages read about 6553.4 at night.
       - name: 9068_environment
         description: Ambient temperature, four back-of-module thermocouples and 88 inverter temperatures, 5-minute.
       - name: 9068_irradiance

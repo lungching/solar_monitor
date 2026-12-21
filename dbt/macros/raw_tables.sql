@@ -8,6 +8,7 @@
         '2107_irradiance',
         '2107_meter_15m',
         '9068_ac_power',
+        '9068_dc_combiner',
         '9068_environment',
         '9068_irradiance',
         '9068_meter',

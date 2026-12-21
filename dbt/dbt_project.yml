@@ -32,6 +32,7 @@ vars:
     wind_speed: [0, 60]
     module_temperature: [-40, 90]
     tracker_angle: [-65, 65]
+    combiner_current: [-1, 400]
   # Stuck values: a reading of a listed role that repeats unchanged for at least
   # stuck_min_minutes while above stuck_min_value is frozen, not measured, and is nulled
   # (qc_flag 'stuck'). 9068's pad 1 holds one value for hours on 129 days.
@@ -43,6 +44,13 @@ vars:
   tracker_misaligned_deg: 10
   # A block event: at least this share of a block's trackers misaligned at once.
   tracker_block_event_share: 0.5
+  # Combiner health (decision 30). A combiner more than this share below its own healthy
+  # level is down; its healthy level is the median of its days within this share of
+  # its 90th percentile.
+  combiner_down_drop: 0.05
+  # A combiner below this share of its healthy level is off; one whose healthy level is
+  # below this share of its inverter's median combiner never worked in the data (dead).
+  combiner_off_level: 0.1
   # Inverter health (decision 24).
   # An inverter reading at or below this (kW) while the sun is up and its peers produce
   # is off. Off inverters report exactly 0.

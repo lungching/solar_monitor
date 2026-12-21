@@ -263,3 +263,27 @@ system_id,metric_id,role,status,note
 9068,150048,tracker_angle,member,Tracker 2.2-283 (block 2.2).
 9068,150049,tracker_angle,member,Tracker 2.2-284 (block 2.2).
 9068,150050,tracker_angle,member,Tracker 2.2-285 (block 2.2).
+9068,150051,combiner_current,member,Combiner 1.01 output current; feeds inverter 1.
+9068,150053,combiner_current,member,Combiner 1.02 output current; feeds inverter 1.
+9068,150055,combiner_current,member,Combiner 1.03 output current; feeds inverter 1.
+9068,150057,combiner_current,member,Combiner 1.04 output current; feeds inverter 1.
+9068,150059,combiner_current,member,Combiner 1.05 output current; feeds inverter 1.
+9068,150061,combiner_current,member,Combiner 1.06 output current; feeds inverter 1.
+9068,150063,combiner_current,member,Combiner 1.07 output current; feeds inverter 1.
+9068,150065,combiner_current,member,Combiner 1.08 output current; feeds inverter 1.
+9068,150067,combiner_current,member,Combiner 1.09 output current; feeds inverter 1.
+9068,150069,combiner_current,member,Combiner 1.10 output current; feeds inverter 1.
+9068,150071,combiner_current,member,Combiner 1.11 output current; feeds inverter 1.
+9068,150073,combiner_current,member,Combiner 1.12 output current; feeds inverter 1.
+9068,150075,combiner_current,member,"Combiner 2.01 output current; feeds inverter 2. Reads 0 for all 16 months: the combiner is out, not just its sensor (inverter 2 runs about 6% below inverter 1). Kept so combiner health counts it as dead."
+9068,150077,combiner_current,member,Combiner 2.02 output current; feeds inverter 2.
+9068,150079,combiner_current,member,Combiner 2.03 output current; feeds inverter 2.
+9068,150081,combiner_current,member,Combiner 2.04 output current; feeds inverter 2.
+9068,150083,combiner_current,member,Combiner 2.05 output current; feeds inverter 2.
+9068,150085,combiner_current,member,Combiner 2.06 output current; feeds inverter 2.
+9068,150087,combiner_current,member,Combiner 2.07 output current; feeds inverter 2.
+9068,150089,combiner_current,member,Combiner 2.08 output current; feeds inverter 2.
+9068,150091,combiner_current,member,Combiner 2.09 output current; feeds inverter 2.
+9068,150093,combiner_current,member,Combiner 2.10 output current; feeds inverter 2.
+9068,150095,combiner_current,member,Combiner 2.11 output current; feeds inverter 2.
+9068,150097,combiner_current,member,Combiner 2.12 output current; feeds inverter 2.
