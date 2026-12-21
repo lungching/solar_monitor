@@ -13,8 +13,11 @@ The POA sensor reading is not quite the light the array's cells receive, so for 
        fixed (2107):        one plane, from system_parameters. The sensor faces about 14
                             degrees west of the array (bin/geometry_test.py).
        single_axis (9068):  the sensors ride on the trackers, so the sensor plane is the
-                            plant's median tracker angle. Each tracker is then modeled at
-                            its own measured angle (decision 27).
+                            plant's median tracker angle. The expected plant tracks
+                            ideally (pvlib singleaxis with the plant's max_angle and
+                            backtracking; decision 29); the plant's median angle and each
+                            tracker's own measured angle give what the equipment did
+                            (decision 27).
   4. Row-to-row shading (single_axis; decision 26): 9068's trackers don't backtrack, so at
      low sun each row shades the next. pvlib's shaded_fraction1d gives the shaded share of
      a tracker's width from its angle and the ground coverage ratio (gcr), and that share
@@ -26,12 +29,15 @@ The POA sensor reading is not quite the light the array's cells receive, so for 
   8. AC power: PVWatts inverter model, clipped at the plant's AC limit.
 
 Outputs, per system and interval (equal for a fixed plant where marked):
-  modeled_ac_kw                     the expected plant: every tracker at the plant's
-                                    median angle, with row shading
+  modeled_ac_kw                     the expected plant: every tracker at the ideal angle,
+                                    with row shading
+  modeled_ac_kw_plant_angle         every tracker at the plant's measured median angle
+                                    (fixed: equal); the gap to modeled_ac_kw is plant-wide
+                                    pointing error, such as a controller clock
   modeled_ac_kw_measured_angles     each tracker at its own measured angle (fixed: equal);
-                                    the gap to modeled_ac_kw is misaligned trackers
-  modeled_ac_kw_no_row_shading      every tracker at the median angle without row shading
-                                    (fixed: equal); the gap is row shading
+                                    the gap to modeled_ac_kw_plant_angle is single trackers
+  modeled_ac_kw_no_row_shading      every tracker at the ideal angle without row shading
+                                    (fixed: equal); the gap to modeled_ac_kw is row shading
   modeled_ac_kw_sensor_plane        the raw sensor reading straight into PVWatts, the
                                     model before any plane correction
 
@@ -59,7 +65,7 @@ COMMON_PARAMETERS = [
 ]
 MOUNT_PARAMETERS = {
     "fixed": ["surface_tilt", "surface_azimuth", "sensor_tilt", "sensor_azimuth"],
-    "single_axis": ["axis_tilt", "axis_azimuth", "gcr"],
+    "single_axis": ["axis_tilt", "axis_azimuth", "gcr", "max_angle", "backtrack"],
 }
 CELL_TEMPERATURE_PARAMETERS = {
     "ambient_wind": ["sapm_a", "sapm_b", "sapm_delta_t"],
@@ -196,15 +202,21 @@ def model_system(inputs, p, system, trackers=None):
         aoi = irradiance.aoi(p.surface_tilt, p.surface_azimuth, zenith, azimuth)
         poa_array = clean(parts["poa_global"])
         effective = clean(absorbed(parts, aoi, p.surface_tilt))
-        effective_measured = effective_unshaded = effective
+        effective_measured = effective_unshaded = effective_plant = effective
     else:
         plant_angle = col("tracker_angle_deg")
         surface = tracking.calc_surface_orientation(plant_angle, axis_tilt=p.axis_tilt, axis_azimuth=p.axis_azimuth)
         sky = Sky(sensor_poa, zenith, azimuth, surface["surface_tilt"], surface["surface_azimuth"],
                   p, system.altitude_m)
-        poa_global, effective = (clean(s) for s in tracker_effective(sky, plant_angle, p))
-        poa_array = poa_global
-        effective_unshaded = clean(tracker_effective(sky, plant_angle, p, shade=False)[1])
+        poa_array, effective_plant = (clean(s) for s in tracker_effective(sky, plant_angle, p))
+        # The expected plant: where the trackers should point. At night singleaxis gives
+        # no angle; nothing is absorbed then, so any angle will do.
+        ideal_angle = tracking.singleaxis(
+            zenith, azimuth, axis_tilt=p.axis_tilt, axis_azimuth=p.axis_azimuth,
+            max_angle=p.max_angle, backtrack=bool(p.backtrack), gcr=p.gcr,
+        )["tracker_theta"].fillna(0).where(known)
+        effective = clean(tracker_effective(sky, ideal_angle, p)[1])
+        effective_unshaded = clean(tracker_effective(sky, ideal_angle, p, shade=False)[1])
 
         # Each tracker at its own angle. Trackers with no reading count as at the plant's
         # angle; ones within SAME_ANGLE_DEG of it are the plant's effective irradiance.
@@ -214,7 +226,7 @@ def model_system(inputs, p, system, trackers=None):
         for metric_id in angles.columns:
             own = angles[metric_id]
             differs = (own - plant_angle).abs() > SAME_ANGLE_DEG
-            mine = effective.copy()
+            mine = effective_plant.copy()
             if differs.any():
                 idx = differs[differs].index
                 sub = Sky.__new__(Sky)
@@ -223,7 +235,7 @@ def model_system(inputs, p, system, trackers=None):
                     "dni_extra": sky.dni_extra[idx], "airmass": sky.airmass[idx], "sky": sky.sky.loc[idx],
                 }
                 mine.loc[idx] = clean(tracker_effective(sub, own[idx], p)[1])[idx]
-                ratio = (mine[idx] / effective[idx]).where(effective[idx] > 1)
+                ratio = (mine[idx] / effective_plant[idx]).where(effective_plant[idx] > 1)
                 keep = ratio.notna() & ((ratio - 1).abs() > 0.001)
                 if keep.any():
                     rows.append(pd.DataFrame({
@@ -234,13 +246,14 @@ def model_system(inputs, p, system, trackers=None):
                         "irradiance_ratio": ratio[keep].to_numpy(),
                     }))
             total += mine.fillna(0)
-        effective_measured = (total / angles.shape[1]).where(effective.notna())
+        effective_measured = (total / angles.shape[1]).where(effective_plant.notna())
         if rows:
             tracker_rows = pd.concat(rows, ignore_index=True)
             tracker_rows.insert(0, "system_id", int(inputs["system_id"].iloc[0]))
 
     cell_temp = cell_temperature(method, poa_array, col, p)
     dc_w, ac_w = pvwatts(effective, cell_temp, p)
+    _, ac_plant_w = pvwatts(effective_plant, cell_temp, p)
     _, ac_measured_w = pvwatts(effective_measured, cell_temp, p)
     _, ac_unshaded_w = pvwatts(effective_unshaded, cell_temp, p)
     _, ac_sensor_w = pvwatts(sensor_poa, cell_temperature(method, sensor_poa, col, p), p)
@@ -256,11 +269,13 @@ def model_system(inputs, p, system, trackers=None):
         "dhi_est_wm2": f(sky_parts["dhi"]),
         "poa_array_wm2": f(poa_array),
         "effective_irradiance_wm2": f(effective),
+        "effective_irradiance_plant_angle_wm2": f(effective_plant),
         "effective_irradiance_measured_angles_wm2": f(effective_measured),
         "effective_irradiance_no_row_shading_wm2": f(effective_unshaded),
         "cell_temp_c": f(cell_temp),
         "modeled_dc_kw": f(dc_w) / 1000,
         "modeled_ac_kw": f(ac_w) / 1000,
+        "modeled_ac_kw_plant_angle": f(ac_plant_w) / 1000,
         "modeled_ac_kw_measured_angles": f(ac_measured_w) / 1000,
         "modeled_ac_kw_no_row_shading": f(ac_unshaded_w) / 1000,
         "modeled_ac_kw_sensor_plane": f(ac_sensor_w) / 1000,
@@ -278,8 +293,8 @@ def model_system(inputs, p, system, trackers=None):
     ],
     group_name="pvlib",
     kinds={"python", "duckdb"},
-    description="Array-plane irradiance (GTI-DIRINT from the POA sensor; each tracker at its "
-    "own angle, with row shading), cell temperature, and modeled DC and AC power per system "
+    description="Array-plane irradiance (GTI-DIRINT from the POA sensor; trackers at the ideal, "
+    "plant and own angles, with row shading), cell temperature, and modeled DC and AC power per system "
     "and 15-minute interval. Also pvlib.tracker_irradiance_15m.",
 )
 def modeled_output(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
@@ -349,6 +364,7 @@ def modeled_output(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
         intervals=("is_modeled", "size"),
         modeled=("is_modeled", "sum"),
         modeled_mwh=("modeled_ac_kw", energy),
+        plant_angle_mwh=("modeled_ac_kw_plant_angle", energy),
         measured_angles_mwh=("modeled_ac_kw_measured_angles", energy),
         no_row_shading_mwh=("modeled_ac_kw_no_row_shading", energy),
         sensor_plane_mwh=("modeled_ac_kw_sensor_plane", energy),
@@ -362,6 +378,7 @@ def modeled_output(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
             "tracker_rows": len(tracker_result),
             "intervals_modeled": dg.MetadataValue.json(summary["modeled"].astype(int).to_dict()),
             "modeled_mwh": meta("modeled_mwh"),
+            "plant_angle_mwh": meta("plant_angle_mwh"),
             "measured_angles_mwh": meta("measured_angles_mwh"),
             "no_row_shading_mwh": meta("no_row_shading_mwh"),
             "sensor_plane_mwh": meta("sensor_plane_mwh"),

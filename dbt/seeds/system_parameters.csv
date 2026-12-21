@@ -31,3 +31,5 @@ system_id,parameter,value,unit,provenance,note
 9068,gcr,0.37,fraction,inferred,"Ground coverage ratio (module width / row pitch); not in the metadata. Fitted to measured power at low sun, interval by interval (bin/row_shading_fit.py): 0.36-0.38 fit best (RMSE 245 kW against 403 kW without shading)."
 9068,sensor_iam_correction,0,flag,assumed,"0 = use the POA reading as is. Both sensors are Class A thermopile pyranometers, whose domes respond almost ideally at any angle of incidence."
 9068,albedo,0.25,fraction,assumed,"Ground reflectance; pvlib default for open ground, as for 2107."
+9068,max_angle,60,deg,inferred,"Tracker rotation limit: the measured angles sit at -60.0 and +59.6 to +60.0 from sunrise to about 9 am and from about 3:30 pm to sunset."
+9068,backtrack,0,flag,inferred,"0 = no backtracking: the trackers stay at their limits at low sun instead of flattening to avoid row shading (bin/explore_9068.py section 3)."

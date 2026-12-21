@@ -1,7 +1,7 @@
 -- Tracker health per tracker per day, for monitoring (decision 27): how long each tracker
 -- pointed away from the plant, whether it was stuck or part of a block-wide event, and
--- what that cost. lost_kwh is the tracker's share of the plant's modeled energy over
--- usable intervals, times the share of light its own angle lost
+-- what that cost. lost_kwh is the tracker's share of the plant's modeled energy at the
+-- plant's angle over usable intervals, times the share of light its own angle lost
 -- (1 - pvlib.tracker_irradiance_15m.irradiance_ratio). It can be negative: pointing less
 -- steeply at low sun can dodge a neighbour's shade.
 --
@@ -22,7 +22,7 @@ lost as (
         st.system_id,
         st.metric_id,
         st.local_date,
-        sum(perf.modeled_ac_kw / st.tracker_count * 0.25 * (1 - coalesce(ti.irradiance_ratio, 1)))
+        sum(perf.modeled_ac_kw_plant_angle / st.tracker_count * 0.25 * (1 - coalesce(ti.irradiance_ratio, 1)))
             filter (where perf.is_usable) as lost_kwh
     from status as st
     join {{ ref('fct_performance_15m') }} as perf using (system_id, interval_start_utc)

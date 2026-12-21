@@ -11,10 +11,12 @@
 -- rather than the equipment. Scaling the plant-level AC output is an approximation when
 -- the model clips: a working inverter still clips at its own share of ac_limit_kw.
 --
--- Trackers (decisions 26 and 27): modeled_ac_kw is the expected plant, every tracker at
--- the plant's median angle with row shading. tracker_misalignment_kw is what misaligned
--- trackers cost against that (negative when pointing off happens to dodge shade), and
--- row_shading_kw what rows shading each other cost. Both are 0 for a fixed plant.
+-- Trackers (decisions 26, 27 and 29): modeled_ac_kw is the expected plant, every tracker
+-- at the ideal angle with row shading. tracker_control_kw is what the plant's median angle
+-- cost against ideal (plant-wide pointing, such as a controller clock);
+-- tracker_misalignment_kw what single trackers cost against the median (negative when
+-- pointing off happens to dodge shade); row_shading_kw what rows shading each other cost.
+-- All are 0 for a fixed plant.
 -- modeled_available_ac_kw starts from the measured tracker angles, so it reflects every
 -- hardware state the pipeline sees.
 
@@ -65,9 +67,11 @@ joined as (
         m.modeled_dc_kw,
         m.modeled_ac_kw,
         m.modeled_ac_kw_sensor_plane,
+        m.modeled_ac_kw_plant_angle,
         m.modeled_ac_kw_measured_angles,
         m.modeled_ac_kw_no_row_shading,
-        m.modeled_ac_kw - m.modeled_ac_kw_measured_angles as tracker_misalignment_kw,
+        m.modeled_ac_kw - m.modeled_ac_kw_plant_angle as tracker_control_kw,
+        m.modeled_ac_kw_plant_angle - m.modeled_ac_kw_measured_angles as tracker_misalignment_kw,
         m.modeled_ac_kw_no_row_shading - m.modeled_ac_kw as row_shading_kw,
         hw.inverters_off_fraction,
         hw.strings_missing_fraction,

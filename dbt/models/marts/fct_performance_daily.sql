@@ -6,8 +6,8 @@
 -- and to strings down. hardware_adjusted_index = measured / modeled energy from the
 -- strings that were working: it tests the model, while performance_index also includes
 -- equipment failures. available_fraction is weighted by modeled energy.
--- Trackers: tracker_misalignment_kwh is lost to trackers pointing away from the plant's
--- angle; row_shading_kwh is the expected loss to rows shading each other (part of the
+-- Trackers: tracker_control_kwh is lost to the plant's median angle pointing away from
+-- ideal; tracker_misalignment_kwh to single trackers pointing away from the median; row_shading_kwh is the expected loss to rows shading each other (part of the
 -- model, not a fault).
 
 select
@@ -18,6 +18,7 @@ select
     measured_kwh / nullif(modeled_kwh, 0) as performance_index,
     sum(modeled_ac_kw * inverters_off_fraction * 0.25) filter (where is_usable) as inverters_off_kwh,
     sum(modeled_ac_kw * strings_missing_fraction * 0.25) filter (where is_usable) as strings_missing_kwh,
+    sum(tracker_control_kw * 0.25) filter (where is_usable) as tracker_control_kwh,
     sum(tracker_misalignment_kw * 0.25) filter (where is_usable) as tracker_misalignment_kwh,
     sum(row_shading_kw * 0.25) filter (where is_usable) as row_shading_kwh,
     sum(modeled_available_ac_kw * 0.25) filter (where is_usable) as modeled_available_kwh,

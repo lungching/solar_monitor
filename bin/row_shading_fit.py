@@ -33,7 +33,7 @@ d = con.sql(
            i.solar_elevation_deg as el, i.tracker_angle_deg as ang, i.inverter_ac_kw as meas,
            i.module_temp_c as tmod, m.ghi_est_wm2 as ghi, m.dni_est_wm2 as dni,
            m.dhi_est_wm2 as dhi, m.poa_array_wm2 as poa,
-           f.available_fraction as avail, f.tracker_misalignment_kw as tmk
+           f.available_fraction as avail, f.tracker_misalignment_kw as tmk, f.tracker_control_kw as tck
     from intermediate.int_model_inputs_15m as i
     join pvlib.modeled_output as m using (system_id, interval_start_utc)
     join marts.fct_performance_15m as f using (system_id, interval_start_utc)
@@ -41,7 +41,7 @@ d = con.sql(
       and i.inverter_ac_kw_complete
     """
 ).df()
-d = d[(d.avail > 0.99) & (d.meas < 3700) & (d.meas > 20) & (d.tmk.abs() < 5)].copy()
+d = d[(d.avail > 0.99) & (d.meas < 3700) & (d.meas > 20) & (d.tmk.abs() < 5) & (d.tck.abs() < 5)].copy()
 times = pd.DatetimeIndex(d.interval_start_utc).tz_localize("UTC") + pd.Timedelta(minutes=7.5)
 d.index = times
 

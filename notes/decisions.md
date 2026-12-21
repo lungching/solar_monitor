@@ -220,7 +220,7 @@ Entries 1 to 8 were made in an earlier claude.ai conversation and recorded here 
     - `hardware_adjusted_index`, which now starts from the measured angles.
 - **Why:**
   - Measured angles capture this plant's real control (no backtracking, ±60 degree limits) without extra parameters, and they make tracker faults visible.
-  - Blocks behave as units. Block 1.1 ran about 14 degrees ahead of the plant from 2024-03-25 to 2024-06-06, and inverter 1 fell 1.3% against inverter 2 (`bin/tracker_blocks_test.py`), which also shows that blocks 1.x feed inverter 1.
+  - Blocks behave as units. Block 1.1 ran about 14 degrees ahead of the plant from 2024-03-21 to 2024-06-10 (its controller clock was still an hour ahead after the others were corrected; decision 29), and inverter 1 fell 1.3% against inverter 2 (`bin/tracker_blocks_test.py`), which also shows that blocks 1.x feed inverter 1.
   - A few trackers fail on their own: 2.2-246 and 2.1-227 were stuck on 70-100 days each.
   - Over 16 months, pointing cost about 33 MWh (0.3%): block events 24 MWh, individual trackers 8 MWh.
 - **Considered:**
@@ -242,3 +242,21 @@ Entries 1 to 8 were made in an earlier claude.ai conversation and recorded here 
     - The temperature coefficient is -0.28 %/C (metadata).
 - **Why:** both pads read 700-900 W/m2 at 8 am with the sun 11-17 degrees up, so they are on the trackers. 9068 has measured back-of-module temperatures and no wind data.
 - **Result:** performance index 0.927 and hardware-adjusted 0.945 over 16 months, flat across the day. The model runs about 5% high for 9068, where it runs about 9% low for 2107. Not yet explained; the 2025 months run lower than the same months in 2024.
+
+## 29. A tracking plant's expected output assumes ideal tracking (2026-12-21)
+
+- **Decision:**
+  - For a single-axis plant, `modeled_ac_kw` (the expected plant, behind `performance_index`) puts every tracker at the angle the plant's control strategy should give: `pvlib.tracking.singleaxis` with `max_angle` and `backtrack` from `system_parameters`. For 9068 that is ±60 degrees without backtracking, both inferred from the data.
+  - The gap to what the equipment actually did is reported in two parts:
+    - `tracker_control_kwh`: the plant's median angle against ideal, a plant-wide pointing error;
+    - `tracker_misalignment_kwh`: each tracker against the median, as in decision 27.
+  - `modeled_ac_kw_plant_angle` keeps the median-angle result. `hardware_adjusted_index` still starts from each tracker's measured angle.
+- **Why:**
+  - The tracker controllers ran about an hour ahead from January 2024 until a correction by hand, controller by controller: blocks 2.1 and 2.2 on 2024-03-20, block 1.2 on 03-21, block 1.1 on 06-11 (`bin/label_test_9068.py`).
+  - Against an ideal tracker this cost 4.6% (January), 3.5% (February) and 1.9% (March) of energy.
+  - With the median angle as the expected plant, nothing saw it: the POA sensors ride on the same trackers, and tracker health compares against the median.
+  - This matches the dashboard's split:
+    - hardware health shows every equipment loss (inverters, strings, combiners, plant-wide pointing, single trackers) against one expected output;
+    - panel health is `hardware_adjusted_index`, read as a trend.
+- **Considered:** keeping the median angle as the expected plant. It is simpler and needs no inferred control settings, but it hides plant-wide pointing errors.
+- **Not settled:** the cause of the hour. It isn't a daylight-saving rule: nothing changed on 2024-03-10, the fixes came on different days, and the next winter is on time. Missing the November 2023 fall-back would fit, but the files start on 2024-01-01.
