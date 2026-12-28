@@ -63,7 +63,7 @@ Some of the design choices, with the reasoning for all 33 in the [decisions log]
 - **Long staging.** The raw files have one column per sensor, up to 225 in one file. Staging turns them into one row per reading, so each cleaning rule is written once and covers every sensor, including ones added later.
 - **pvlib stays outside dbt.** It runs as its own Dagster steps, which read from and write to DuckDB. That keeps SQL in dbt and physics in Python, and Dagster tracks lineage across both.
 - **Facts live in seeds, logic in models.** Which sensor to trust, the plant's parameters and known outages are small CSV files with notes. Every model parameter records whether it came from metadata, was inferred from data, or is an assumption.
-- **It fits on a laptop.** 42 million rows build in about 7 minutes under a 3 GB memory cap.
+- **It fits on a laptop.** 42 million rows build in under 10 minutes within a 3 GB memory cap.
 
 ### Data quality
 
