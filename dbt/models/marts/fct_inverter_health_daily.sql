@@ -28,7 +28,13 @@ select
     h.local_date,
     h.inverter,
     h.metric_id,
-    h.day_status,
+    -- int_inverter_health_daily can't see combiners, so a running inverter with one down
+    -- reads as healthy there.
+    case
+        when h.day_status = 'healthy' and dc.missing_dc_source = 'combiners' and dc.missing_dc_fraction > 0
+            then 'combiners_down'
+        else h.day_status
+    end as day_status,
     h.strings_producing,
     h.strings_per_inverter,
     h.strings_source,

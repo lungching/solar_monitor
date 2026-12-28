@@ -7,6 +7,12 @@ models:
       - unique_combination_of_columns:
           arguments:
             combination_of_columns: [system_id, metric_id, local_date]
+    columns:
+      - name: day_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not_expected, 'off', partly_off, strings_down, combiners_down, healthy]
   - name: fct_combiner_health_daily
     description: Combiner health per combiner per day, with the modeled energy its missing DC cost (decision 30).
     data_tests:

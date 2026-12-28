@@ -4,6 +4,7 @@ Everything lives under the git-ignored data/ folder (decision 13):
   data/solar_prize_winners/  source downloads from OEDI, never modified
   data/raw/                  landed Parquet and the metadata copy
   data/warehouse/            the DuckDB database shared by dbt and the Python assets
+  data/dashboard/            small Parquet extracts of the marts, all the dashboard reads
 """
 
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ DATA_DIR = REPO_ROOT / "data"
 SOURCE_DIR = DATA_DIR / "solar_prize_winners"
 RAW_DIR = DATA_DIR / "raw"
 WAREHOUSE_PATH = DATA_DIR / "warehouse" / "solar_monitor.duckdb"
+DASHBOARD_DIR = DATA_DIR / "dashboard"
 DBT_PROJECT_DIR = REPO_ROOT / "dbt"
 
 # Name of the timestamp column in every measurement CSV.

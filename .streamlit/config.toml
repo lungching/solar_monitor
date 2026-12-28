@@ -1,0 +1,14 @@
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+# Red is reserved for problems (decision 32), so the accent can't be Streamlit's default red.
+[theme.light]
+primaryColor = "#6a4ce2"
+backgroundColor = "#ffffff"
+
+[theme.dark]
+primaryColor = "#9887ef"
+backgroundColor = "#191919"

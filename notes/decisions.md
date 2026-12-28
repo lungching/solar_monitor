@@ -300,3 +300,20 @@ Entries 1 to 8 were made in an earlier claude.ai conversation and recorded here 
 
 - **Why:** the 2107 model runs about 9% low with healthy hardware. Plausible site-specific values (no shading found, a modern inverter) close most of that gap, but nothing measured pins them down, and fitting losses to make the index 1 would hide whatever else is wrong (sensor calibration is unknown). Defaults keep the model reproducible and the gap visible.
 - **Later:** the losses-range idea (site-specific shading from terrain and imagery, a loss slider) replaces this with estimates.
+
+## 32. Dashboard: Streamlit, an overview plus detail tabs, status first (2026-12-28)
+
+- **Decision:**
+  - The dashboard is a Streamlit app (`dashboard/app.py`) with an overview and a detail tab each for hardware, panels and data.
+  - It is built to be read by exception. The overview shows a status for each part of the plant, green when it is within tolerance and amber or red when it isn't, and each status leads to its details.
+- **Why:** Mike wants an interactive dashboard that lets people drill down. In the long run a solar system mostly operates within tolerance, so someone checking on it needs to see that it is green and move on. They want details only when something shows red.
+- **Considered:**
+  - A static HTML page written by Dagster and hosted on GitHub Pages: nothing to run, but less suited to drilling down.
+  - Evidence (SQL and Markdown pages over DuckDB): adds Node.js and gives less control over custom views.
+  - One long page with a hardware section and a panel section: shows every detail all the time, whether or not anything is wrong.
+- **How it gets data:** the Dagster asset `dashboard/extracts` writes daily Parquet extracts of the marts to `data/dashboard/`, and the app reads only those. DuckDB allows one writing process, so an app holding the warehouse open could block a pipeline run.
+- **First tolerances** (in `dashboard/metrics.py`, open to change):
+  - Units: red when one is off, dead or stuck on its last graded day; amber when one is reduced, or has sent no data for 14 days while others did. A tracker counts only if it lost at least 1 kWh that day.
+  - Panels: the last 30 days' hardware-adjusted index against the plant's own typical day, amber from 5% below and red from 10%. Against its own level, because each plant's model has its own offset.
+  - Data: usable share of daylight over the last 30 days, amber under 70% and red under 50%.
+- **Not settled:** the tolerances and where the app is hosted. Hosting needs the extracts published somewhere, since `data/` stays out of the repo.

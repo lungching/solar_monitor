@@ -1,3 +1,7 @@
 outage_id,system_id,source,metric_id,start_local,end_local,start_utc_offset_hours,end_utc_offset_hours,action,note
 1,2107,irradiance,,2024-10-17 16:40:00,2024-10-19 12:10:00,,,annotate,"POA sends no rows for about 44 hours while the inverters run normally. Intervals in this window already fail completeness, so nothing extra is excluded."
 2,9068,meter,,2024-02-28 20:30:00,2024-04-08 08:15:00,,,annotate,"The meter file has no rows for 39.5 days while both inverters run normally. The meter is excluded entirely (see sensor_roles), so nothing depends on this window."
+3,9068,ac_power,,2024-01-05 10:30:00,2024-01-12 11:20:00,,,annotate,"Inverter module 2.3 off, so inverter 2 ran on three of its four modules. Not counted as an equipment loss yet."
+4,9068,ac_power,,2024-04-13 19:10:00,2024-04-23 08:55:00,,,annotate,"Inverter module 1.3 off, so inverter 1 ran on three of its four modules. Not counted as an equipment loss yet."
+5,9068,ac_power,,2024-09-12 00:00:00,2024-09-23 10:00:00,,,annotate,"Output limited to about half of rating (944 kW per inverter at the end) except on Sep 18 and 19. DC voltage rose from about 935 V to 1,050-1,150 V, so the inverters held the panels off their best operating point. Cause unknown. Not counted as an equipment loss yet."
+6,9068,ac_power,,2024-10-15 09:00:00,2024-10-15 13:15:00,,,annotate,"Inverter modules 2.2, 2.3 and 2.4 off, so inverter 2 ran on one of its four modules. Not counted as an equipment loss yet."

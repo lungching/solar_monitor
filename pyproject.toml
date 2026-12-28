@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12,<3.14"
 dependencies = [
+    "altair>=5.4",
     "dagster>=1.13",
     "dagster-dbt>=0.29",
     "dagster-webserver>=1.13",
@@ -17,6 +18,7 @@ dependencies = [
     "polars>=2.1.0",
     "pvlib>=0.16.1",
     "pyarrow>=26.0.1",
+    "streamlit>=1.40",
 ]
 
 [build-system]
@@ -26,3 +28,12 @@ build-backend = "uv_build"
 [tool.dagster]
 module_name = "solar_monitor.definitions"
 code_location_name = "solar_monitor"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["dashboard"]

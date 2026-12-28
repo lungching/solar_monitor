@@ -4,6 +4,7 @@ through [tool.dagster] in pyproject.toml."""
 import dagster as dg
 
 from solar_monitor.assets import landing
+from solar_monitor.assets.dashboard import dashboard_extracts
 from solar_monitor.assets.dbt import dbt_intermediate, dbt_marts, dbt_resource, dbt_staging
 from solar_monitor.assets.modeled_output import modeled_output
 from solar_monitor.assets.solar_position import solar_position
@@ -28,6 +29,7 @@ defs = dg.Definitions(
         dbt_intermediate,
         modeled_output,
         dbt_marts,
+        dashboard_extracts,
     ],
     asset_checks=[*landing.raw_csv_checks, *metadata_checks],
     jobs=[build_everything],
