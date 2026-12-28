@@ -151,3 +151,7 @@ uv run streamlit run dashboard/app.py
 ## Data
 
 Solar Data Prize systems 2107 and 9068, from the [Photovoltaic Data Acquisition (PVDAQ) Public Datasets](https://data.openei.org/submissions/4568), NREL, 2021, [doi:10.25984/1846021](https://doi.org/10.25984/1846021), listed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data itself is not in this repository.
+
+## License
+
+The code is under the [MIT license](LICENSE). The source data has its own license, listed above.

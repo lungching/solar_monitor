@@ -3,8 +3,10 @@ name = "solar-monitor"
 version = "0.1.0"
 description = "Modeled vs measured output for two PV plants: Dagster, dbt, DuckDB and pvlib"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
-    { name = "Mike Burns", email = "mburns.lungching@gmail.com" }
+    { name = "Mike Burns" }
 ]
 requires-python = ">=3.12,<3.14"
 dependencies = [
