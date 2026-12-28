@@ -12,7 +12,25 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [not_expected, 'off', partly_off, strings_down, combiners_down, healthy]
+                values: [not_expected, 'off', partly_off, strings_down, combiners_down, output_limited, module_down, healthy]
+  - name: fct_inverter_limits_15m
+    description: Intervals in which an inverter was held below what its panels could give, why, and the power lost (decision 33).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, interval_start_utc]
+  - name: fct_module_health_daily
+    description: Inverter power modules per day, with the modeled energy lost when one was off (decision 33).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [system_id, metric_id, local_date]
+    columns:
+      - name: day_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not_expected, 'off', partly_off, healthy]
   - name: fct_combiner_health_daily
     description: Combiner health per combiner per day, with the modeled energy its missing DC cost (decision 30).
     data_tests:

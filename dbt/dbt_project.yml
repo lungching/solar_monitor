@@ -33,6 +33,8 @@ vars:
     module_temperature: [-40, 90]
     tracker_angle: [-65, 65]
     combiner_current: [-1, 400]
+    combiner_voltage: [0, 1600]
+    module_ac_power: [-50, 520]
   # Stuck values: a reading of a listed role that repeats unchanged for at least
   # stuck_min_minutes while above stuck_min_value is frozen, not measured, and is nulled
   # (qc_flag 'stuck'). 9068's pad 1 holds one value for hours on 129 days.
@@ -51,6 +53,23 @@ vars:
   # A combiner below this share of its healthy level is off; one whose healthy level is
   # below this share of its inverter's median combiner never worked in the data (dead).
   combiner_off_level: 0.1
+  # Output limits (decision 33). An inverter held below what its panels could give pushes
+  # its DC voltage above normal for the temperature: by at least limit_min_voltage_rise,
+  # plus limit_voltage_rise_per_loss times the share of output missing.
+  limit_min_voltage_rise: 0.05
+  limit_voltage_rise_per_loss: 0.15
+  # A day has a limit when at least limit_min_intervals are held and their middle 80%
+  # spans no more than limit_max_spread of their median: a limit is flat, clouds aren't.
+  limit_min_intervals: 5
+  limit_max_spread: 0.2
+  # Ceilings above this share of the inverter's own maximum are ordinary clipping.
+  limit_max_share_of_rating: 0.88
+  # A power limit has ended once the inverter goes this share above its last ceiling.
+  limit_release_margin: 0.05
+  # An inverter module at or below module_off_max_kw while a sibling makes at least
+  # module_min_peer_kw is off.
+  module_off_max_kw: 1
+  module_min_peer_kw: 50
   # Inverter health (decision 24).
   # An inverter reading at or below this (kW) while the sun is up and its peers produce
   # is off. Off inverters report exactly 0.

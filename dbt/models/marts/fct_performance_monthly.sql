@@ -8,6 +8,8 @@ select
     sum(measured_kwh) / nullif(sum(modeled_kwh), 0) as performance_index,
     sum(inverters_off_kwh) as inverters_off_kwh,
     sum(strings_missing_kwh) as strings_missing_kwh,
+    sum(modules_off_kwh) as modules_off_kwh,
+    sum(power_limit_kwh) as power_limit_kwh,
     sum(tracker_control_kwh) as tracker_control_kwh,
     sum(tracker_misalignment_kwh) as tracker_misalignment_kwh,
     sum(row_shading_kwh) as row_shading_kwh,

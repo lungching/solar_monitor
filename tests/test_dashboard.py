@@ -67,6 +67,14 @@ def test_plant_that_stopped_reporting_is_a_data_problem_not_a_unit_problem():
     assert metrics.unit_check(units, "Inverter")["status"] == metrics.OK
 
 
+def test_card_names_the_kind_of_fault():
+    units = pd.concat([unit(["output_limited"], name=n) for n in ("inverter_1", "inverter_2")]
+                      + [unit(["off"], "Module", "1.3"), unit(["healthy"], "Module", "1.4")])
+    cards = {t: metrics.unit_check(units, t) for t in ("Inverter", "Module")}
+    assert (cards["Inverter"]["status"], cards["Inverter"]["headline"]) == (metrics.WATCH, "2 output limited of 2")
+    assert (cards["Module"]["status"], cards["Module"]["headline"]) == (metrics.PROBLEM, "1 off of 2")
+
+
 def test_tracker_tolerance():
     minor = metrics.with_tolerance(unit(["misaligned"], "Tracker", "1.1-101", lost=0.2))
     major = metrics.with_tolerance(unit(["misaligned"], "Tracker", "1.1-101", lost=20.0))

@@ -4,10 +4,11 @@ import pandas as pd
 
 # Equipment losses in fct_performance_daily, in the fixed order charts use.
 CAUSES = {
-    "inverters_off_kwh": "Inverters off",
+    "inverters_off_kwh": "Inverters or modules off",
     "strings_missing_kwh": "Strings or combiners down",
     "tracker_control_kwh": "All trackers off target",
     "tracker_misalignment_kwh": "Single trackers or blocks off target",
+    "power_limit_kwh": "Output limited",
 }
 
 # Every day_status in the health marts, as a state the grid can color and a plain label.
@@ -15,8 +16,10 @@ STATUS = {
     "healthy": ("Healthy", "Healthy"),
     "tracking": ("Healthy", "Tracking"),
     "strings_down": ("Reduced", "Strings down"),
-    # The fault is the combiner's, which has its own row; the inverter itself is running.
+    # The fault is the combiner's or module's, which has its own row; the inverter is running.
     "combiners_down": ("Healthy", "Running, combiners down"),
+    "module_down": ("Healthy", "Running, module off"),
+    "output_limited": ("Reduced", "Output limited"),
     "partly_off": ("Reduced", "Off part of the day"),
     "down": ("Reduced", "Reduced output"),
     "misaligned": ("Reduced", "Off target"),
@@ -27,6 +30,8 @@ STATUS = {
     "not_expected": ("No data", "No data"),
     "no_data": ("No data", "No data"),
 }
+
+UNIT_TYPES = ["Inverter", "Module", "Combiner", "Tracker"]
 
 EXCLUSIONS = {
     "usable_intervals": "Used",
@@ -251,14 +256,11 @@ def unit_check(units: pd.DataFrame, unit_type: str) -> dict:
     states = units.day_status.map(lambda s: STATUS[s][0])
     silent = silent_since(units).index.get_level_values("unit")
     graded = units.assign(state=states)[(states != "No data") & ~units.unit.isin(silent)]
-    last = graded.sort_values("local_date").groupby("unit").state.last()
-    tracker = unit_type == "Tracker"
-    counts = {
-        "stuck" if tracker else "off": int((last == "Off").sum()),
-        "off target" if tracker else "reduced": int((last == "Reduced").sum()),
-        "not reporting": len(silent),
-    }
-    off, reduced, _ = counts.values()
+    last = graded.sort_values("local_date").groupby("unit").last()
+    off, reduced = int((last.state == "Off").sum()), int((last.state == "Reduced").sum())
+    # Say what kind of fault it is: that decides who goes to fix it.
+    kinds = last[last.state == "Reduced"].day_status.map(lambda s: STATUS[s][1].lower()).value_counts()
+    counts = {"stuck" if unit_type == "Tracker" else "off": off, **kinds.to_dict(), "not reporting": len(silent)}
     total = units.unit.nunique()
     parts = [f"{n} {word}" for word, n in counts.items() if n]
     return {
@@ -290,7 +292,7 @@ def data_check(daily: pd.DataFrame) -> dict:
 
 def checks(daily: pd.DataFrame, units: pd.DataFrame) -> list[dict]:
     """One status per part of the plant, as of the end of the period."""
-    present = [t for t in ("Inverter", "Combiner", "Tracker") if (units.unit_type == t).any()]
+    present = [t for t in UNIT_TYPES if (units.unit_type == t).any()]
     return [*[unit_check(units, t) for t in present], panel_check(daily), data_check(daily)]
 
 

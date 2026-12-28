@@ -14,7 +14,7 @@ from charts import Charts
 
 EXTRACTS = Path(os.environ.get("SOLAR_DASHBOARD_DATA", Path(__file__).resolve().parents[1] / "data" / "dashboard"))
 TABS = ["Overview", "Hardware", "Panels", "Data"]
-TAB_FOR = {"Inverters": "Hardware", "Combiners": "Hardware", "Trackers": "Hardware",
+TAB_FOR = {"Inverters": "Hardware", "Modules": "Hardware", "Combiners": "Hardware", "Trackers": "Hardware",
            "Panels": "Panels", "Data": "Data"}
 ICON = {
     metrics.OK: ("green", ":material/check_circle:"),
@@ -146,7 +146,7 @@ with overview:
                     help="Energy over the intervals with usable data.")
     tiles[1].metric("Lost to equipment", f"{total['equipment_mwh']:,.0f} MWh",
                     help="Expected energy the plant missed because inverters, strings, combiners or trackers "
-                         "weren't working as they should.")
+                         "weren't working as they should, or because output was limited.")
     tiles[2].metric("Performance index, as built", f"{total['performance_index']:.3f}",
                     help="Measured energy divided by what the model expects from a fully working plant. "
                          "1.0 means they match.")
@@ -225,8 +225,9 @@ with hardware_tab:
 
     left, right = st.columns([3, 2], gap="large")
     with left:
-        st.subheader("Every inverter and combiner" if len(trackers) else "Every inverter")
-        draw(charts.unit_grid(metrics.status_runs(hardware).sort_values("unit_type", ascending=False, kind="stable")))
+        st.subheader("Every inverter, module and combiner" if len(trackers) else "Every inverter")
+        order = lambda types: types.map(metrics.UNIT_TYPES.index)  # noqa: E731
+        draw(charts.unit_grid(metrics.status_runs(hardware).sort_values("unit_type", key=order, kind="stable")))
     with right:
         st.subheader("Units that lost the most")
         st.dataframe(worst, hide_index=True, column_config={"Lost MWh": MWH})
@@ -243,15 +244,12 @@ with panels:
     if len(index) < 10:
         st.info("Pick a period with at least 10 clear days to see the trend.")
     else:
-        limits = events[events.source == "ac_power"]
         outside = int((~index.hardware_adjusted_index.between(0.6, 1.3)).sum())
         st.caption("Each dot is a day; the line is the last 30 days. "
                    f"Dashed: the typical day, {index.hardware_adjusted_index.median():.2f}. "
                    "Dark or half-covered days are left out."
-                   + (" Shaded: known inverter events the adjustment doesn't cover yet, listed on the Data tab."
-                      if len(limits) else "")
                    + (f" {outside} days fall outside the chart." if outside else ""))
-        draw(charts.panel_index(index, limits, index.hardware_adjusted_index.median()))
+        draw(charts.panel_index(index, index.hardware_adjusted_index.median()))
         as_table(index, local_date=st.column_config.DateColumn("Date", format="MMM D, YYYY"),
                  hardware_adjusted_index=st.column_config.NumberColumn("Day", format="%.3f"),
                  trend=st.column_config.NumberColumn("Last 30 days", format="%.3f"))

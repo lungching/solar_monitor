@@ -287,3 +287,35 @@ system_id,metric_id,role,status,note
 9068,150093,combiner_current,member,Combiner 2.10 output current; feeds inverter 2.
 9068,150095,combiner_current,member,Combiner 2.11 output current; feeds inverter 2.
 9068,150097,combiner_current,member,Combiner 2.12 output current; feeds inverter 2.
+9068,150052,combiner_voltage,member,DC voltage at combiner 1.01: inverter 1's DC bus.
+9068,150054,combiner_voltage,member,DC voltage at combiner 1.02: inverter 1's DC bus.
+9068,150056,combiner_voltage,member,DC voltage at combiner 1.03: inverter 1's DC bus.
+9068,150058,combiner_voltage,member,DC voltage at combiner 1.04: inverter 1's DC bus.
+9068,150060,combiner_voltage,member,DC voltage at combiner 1.05: inverter 1's DC bus.
+9068,150062,combiner_voltage,member,DC voltage at combiner 1.06: inverter 1's DC bus.
+9068,150064,combiner_voltage,member,DC voltage at combiner 1.07: inverter 1's DC bus.
+9068,150066,combiner_voltage,member,DC voltage at combiner 1.08: inverter 1's DC bus.
+9068,150068,combiner_voltage,member,DC voltage at combiner 1.09: inverter 1's DC bus.
+9068,150070,combiner_voltage,member,DC voltage at combiner 1.10: inverter 1's DC bus.
+9068,150072,combiner_voltage,member,DC voltage at combiner 1.11: inverter 1's DC bus.
+9068,150074,combiner_voltage,member,DC voltage at combiner 1.12: inverter 1's DC bus.
+9068,150076,combiner_voltage,excluded,"Combiner 2.01 is dead and its voltage reads the 6553.4 placeholder most of the time."
+9068,150078,combiner_voltage,member,DC voltage at combiner 2.02: inverter 2's DC bus.
+9068,150080,combiner_voltage,member,DC voltage at combiner 2.03: inverter 2's DC bus.
+9068,150082,combiner_voltage,member,DC voltage at combiner 2.04: inverter 2's DC bus.
+9068,150084,combiner_voltage,member,DC voltage at combiner 2.05: inverter 2's DC bus.
+9068,150086,combiner_voltage,member,DC voltage at combiner 2.06: inverter 2's DC bus.
+9068,150088,combiner_voltage,member,DC voltage at combiner 2.07: inverter 2's DC bus.
+9068,150090,combiner_voltage,member,DC voltage at combiner 2.08: inverter 2's DC bus.
+9068,150092,combiner_voltage,member,DC voltage at combiner 2.09: inverter 2's DC bus.
+9068,150094,combiner_voltage,member,DC voltage at combiner 2.10: inverter 2's DC bus.
+9068,150096,combiner_voltage,member,DC voltage at combiner 2.11: inverter 2's DC bus.
+9068,150098,combiner_voltage,member,DC voltage at combiner 2.12: inverter 2's DC bus.
+9068,150135,module_ac_power,member,Inverter module 1.1: one of inverter 1's four power modules.
+9068,150136,module_ac_power,member,Inverter module 1.2: one of inverter 1's four power modules.
+9068,150137,module_ac_power,member,Inverter module 1.3: one of inverter 1's four power modules.
+9068,150138,module_ac_power,member,Inverter module 1.4: one of inverter 1's four power modules.
+9068,150139,module_ac_power,member,Inverter module 2.1: one of inverter 2's four power modules.
+9068,150140,module_ac_power,member,Inverter module 2.2: one of inverter 2's four power modules.
+9068,150141,module_ac_power,member,Inverter module 2.3: one of inverter 2's four power modules.
+9068,150142,module_ac_power,member,Inverter module 2.4: one of inverter 2's four power modules.

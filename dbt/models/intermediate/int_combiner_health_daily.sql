@@ -179,6 +179,11 @@ inverter_full as (
     join lost as l using (system_id, local_date, inverter)
     where h.graded_intervals >= {{ var('health_min_intervals') }}
       and h.day_status <> 'partly_off'
+      -- A held inverter's output says nothing about how many panels it has (decision 33).
+      and not exists (
+          select 1 from {{ ref('int_inverter_limit_15m') }} as lim
+          where lim.system_id = h.system_id and lim.local_date = h.local_date and lim.ceiling_kw is not null
+      )
     group by all
 ),
 

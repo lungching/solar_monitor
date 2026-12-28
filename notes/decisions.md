@@ -312,8 +312,39 @@ Entries 1 to 8 were made in an earlier claude.ai conversation and recorded here 
   - Evidence (SQL and Markdown pages over DuckDB): adds Node.js and gives less control over custom views.
   - One long page with a hardware section and a panel section: shows every detail all the time, whether or not anything is wrong.
 - **How it gets data:** the Dagster asset `dashboard/extracts` writes daily Parquet extracts of the marts to `data/dashboard/`, and the app reads only those. DuckDB allows one writing process, so an app holding the warehouse open could block a pipeline run.
-- **First tolerances** (in `dashboard/metrics.py`, open to change):
-  - Units: red when one is off, dead or stuck on its last graded day; amber when one is reduced, or has sent no data for 14 days while others did. A tracker counts only if it lost at least 1 kWh that day.
-  - Panels: the last 30 days' hardware-adjusted index against the plant's own typical day, amber from 5% below and red from 10%. Against its own level, because each plant's model has its own offset.
-  - Data: usable share of daylight over the last 30 days, amber under 70% and red under 50%.
+- **First tolerances** (in `dashboard/metrics.py`, open to change). They began as judgment calls and were then checked against both plants' history:
+  - Panels: the last 30 days' hardware-adjusted index against the plant's own typical day, amber from 5% below and red from 10%.
+    - Against its own level, because each plant's model has its own offset (2107's index is 1.09).
+    - Over 30 days, because a single day is too noisy: one day in ten falls outside about -5% to +4% (2107) or -13% to +7% (9068, before decision 33).
+    - The 30-day line is more than 5% low on about 6% of days for each plant and more than 10% low on about 1%, nearly all in winter, when snow and low sun make the index less reliable. Panels wear about 0.5% a year, so this catches dirt or a fault, not aging.
+  - Data: usable share of daylight over the last 30 days, amber under 70% and red under 50%. Low sun alone excludes up to 24% of daylight in December, so a healthy winter month reads about 76%. 50% is a round number.
+  - Units: red when one is off, dead or stuck on its last graded day; amber when one is reduced. "Reduced" comes from the health checks: a combiner 5% or more below its own level, where healthy ones move about 1% from day to day.
+  - Silent units: amber after 14 days without data while others report. A judgment call, longer than the 3-day logger gaps in the data. A live plant would want a day or less.
+  - Trackers count only if they lost at least 1 kWh that day, about 1% of what a tracker's panels make.
 - **Not settled:** the tolerances and where the app is hosted. Hosting needs the extracts published somewhere, since `data/` stays out of the repo.
+
+## 33. Detect output limits and inverter module outages (2026-12-28)
+
+- **Decision:**
+  - `int_inverter_limit_15m` finds when something holds an inverter below what its panels could give, from its DC voltage. An inverter makes less than it could by moving its panels to a higher voltage. Clouds, dirt and snow cut the output without raising the voltage much.
+    - Normal voltage is a straight line in module temperature, fitted per inverter.
+    - An interval is held when the voltage is at least 5% above normal, plus 0.15% for each 1% of output missing.
+    - A day has a limit when at least 5 intervals are held at a steady level (vars `limit_*`).
+  - `int_module_status_15m` tracks 9068's eight inverter power modules. A limit with a module off is put down to the module; otherwise it is a `power_limit`.
+  - The loss is the modeled output above the ceiling (`fct_inverter_limits_15m`), reported as `power_limit_kwh` and `modules_off_kwh` and taken out of `modeled_available_ac_kw`.
+  - A power limit lasts until the inverter goes 5% above its last ceiling. A dim day that never reaches the ceiling doesn't end it.
+  - c2.01's size (decision 30) now ignores days with a limit.
+- **Why:**
+  - Mike wants anything that shortens the time to find and fix a fault. A limit, a failed module and dirty panels all look like "low output" but need different people.
+  - Inverters are otherwise graded against each other, which can't see a limit that hits both.
+- **Found:**
+  - 2024-09-12 to 09-23: output held to about half of rating (41 MWh).
+  - From late February 2025 on inverter 1 and April 5 on inverter 2, to the end of the data: held to about 1,610 kW of 1,904 (62 MWh).
+  - Module 1.3 off 2024-04-13 to 04-23 and modules 2.2 to 2.4 off on 2024-10-15 (15 MWh). Module 2.3 off 2024-01-05 to 01-12 cost nothing: in January the other three could carry the load.
+- **Corrects earlier readings:**
+  - Most of 9068's 2025 decline was this limit, not dirt, wear or sensor drift. April 2025's hardware-adjusted index goes from 0.917 to 0.982, against 1.003 in April 2024. About 2% remains in February to April.
+  - Inverter 1's dip against inverter 2 in spring 2025 was the limit reaching inverter 1 first. In spring 2024, module 1.3 explains part of April.
+  - The voltages were called unnecessary in decision 30. That holds for comparing combiners within an inverter, not for this.
+  - c2.01 is now sized at 6.9% of inverter 2 (was 6.2%). 9068's hardware-adjusted index over 16 months is 1.006 (was 0.991).
+- **Not known:** who or what set the limits. The data can't tell a grid operator's instruction from an inverter protecting itself.
+- **Limitation:** while a limit is in force, output says little about the panels, so panel health rests on the hours below the ceiling.

@@ -17,21 +17,35 @@ EXTRACTS = {
         join intermediate.int_system_parameters as p using (system_id)
         order by s.system_id
     """,
-    "performance_daily": "select * from marts.fct_performance_daily order by system_id, local_date",
-    # One shape for inverters and combiners; trackers are separate. fct_inverter_health_daily
-    # counts combiner losses in the inverter's lost_kwh; here each loss belongs to one unit,
+    # A failed inverter module is the same kind of fault as an inverter off, one size down.
+    "performance_daily": """
+        select * replace (inverters_off_kwh + modules_off_kwh as inverters_off_kwh)
+        from marts.fct_performance_daily
+        order by system_id, local_date
+    """,
+    # One shape for inverters, their modules and combiners; trackers are separate.
+    # fct_inverter_health_daily counts module and combiner losses in the inverter's lost_kwh; here each loss belongs to one unit,
     # so an inverter keeps only what it lost itself.
     "units_daily": """
         with combiners as (
             select system_id, local_date, inverter, sum(lost_kwh) as lost_kwh
             from marts.fct_combiner_health_daily
             group by all
+        ),
+        modules as (
+            select system_id, local_date, inverter, sum(lost_kwh) as lost_kwh
+            from marts.fct_module_health_daily
+            group by all
         )
         select i.system_id, i.local_date, 'Inverter' as unit_type, i.inverter as unit, i.day_status,
                i.missing_dc_fraction as lost_fraction,
-               i.lost_kwh - coalesce(c.lost_kwh, 0) as lost_kwh
+               i.lost_kwh - coalesce(c.lost_kwh, 0) - coalesce(m.lost_kwh, 0) as lost_kwh
         from marts.fct_inverter_health_daily as i
         left join combiners as c using (system_id, local_date, inverter)
+        left join modules as m using (system_id, local_date, inverter)
+        union all
+        select system_id, local_date, 'Module', module, day_status, null, lost_kwh
+        from marts.fct_module_health_daily
         union all
         select system_id, local_date, 'Combiner', combiner, day_status, lost_fraction, lost_kwh
         from marts.fct_combiner_health_daily
@@ -57,6 +71,7 @@ EXTRACTS = {
 
 MARTS = [
     "fct_performance_daily", "fct_inverter_health_daily", "fct_combiner_health_daily",
+    "fct_module_health_daily",
     "fct_tracker_health_daily", "fct_meter_reconciliation_daily",
 ]
 

@@ -7,13 +7,13 @@ from metrics import CAUSES, EXCLUSIONS
 THEMES = {
     "light": dict(
         surface="#ffffff", ink="#191919", muted="#666666", grid="#e7e7e7", axis="#c2c2c2",
-        causes=["#257de0", "#f47230", "#00b894", "#f2a600"], accent="#6a4ce2", past="#9a9a9a",
+        causes=["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"], accent="#6a4ce2", past="#9a9a9a",
         states={"Healthy": "#a9dcb1", "Reduced": "#fbb315", "Off": "#dc3c3d", "No data": "#e7e7e7"},
         ramp=["#e8f1fd", "#0e3d7e"],
     ),
     "dark": dict(
         surface="#191919", ink="#efefef", muted="#9c9c9c", grid="#303030", axis="#474747",
-        causes=["#338ced", "#e76624", "#00a888", "#d28e05"], accent="#9887ef", past="#8a8a8a",
+        causes=["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"], accent="#9887ef", past="#8a8a8a",
         states={"Healthy": "#1f5a2b", "Reduced": "#fbb315", "Off": "#dc3c3d", "No data": "#303030"},
         ramp=["#16263d", "#9dc8f7"],
     ),
@@ -138,7 +138,7 @@ class Charts:
         )
         return self._finish(chart, alt.Step(30))
 
-    def panel_index(self, data: pd.DataFrame, events: pd.DataFrame, typical: float) -> alt.Chart:
+    def panel_index(self, data: pd.DataFrame, typical: float) -> alt.Chart:
         low, high = 0.6, 1.3
         drawn = data[data.hardware_adjusted_index.between(low, high)]
         y = dict(scale=alt.Scale(domain=[low, high]), title="Measured / expected",
@@ -156,9 +156,6 @@ class Charts:
             x=x, opacity=alt.condition(nearest, alt.value(1), alt.value(0)), tooltip=tooltip,
         ).add_params(nearest)
         layers = [hover, self._reference(typical, **y), days, trend]
-        if len(events):
-            layers.insert(0, alt.Chart(events).mark_rect(color=self.c["states"]["Reduced"], opacity=0.22).encode(
-                x="start_local:T", x2="end_local:T"))
         return self._finish(alt.layer(*layers), 340)
 
     def year_over_year(self, data: pd.DataFrame) -> alt.Chart:
@@ -178,7 +175,7 @@ class Charts:
 
     def daylight_use(self, data: pd.DataFrame) -> alt.Chart:
         uses = [u for u in EXCLUSIONS.values() if data.loc[data.use == u, "share"].max() > 0.0005]
-        colors = dict(zip(EXCLUSIONS.values(), [self.c["past"], *self.c["causes"]]))
+        colors = dict(zip(EXCLUSIONS.values(), [self.c["past"], *self.c["causes"][:4]]))
         order = {u: i for i, u in enumerate(EXCLUSIONS.values())}
         data = data[data.use.isin(uses)]
         chart = alt.Chart(data.assign(order=data.use.map(order))).mark_bar(

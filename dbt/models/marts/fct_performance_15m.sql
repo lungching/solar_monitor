@@ -18,8 +18,12 @@
 -- tracker_misalignment_kw what single trackers cost against the median (negative when
 -- pointing off happens to dodge shade); row_shading_kw what rows shading each other cost.
 -- All are 0 for a fixed plant.
--- modeled_available_ac_kw starts from the measured tracker angles, so it reflects every
--- hardware state the pipeline sees.
+--
+-- Output limits (decision 33): power_limit_kw and modules_off_kw are what inverters held
+-- below their panels' output cost, from fct_inverter_limits_15m. available_fraction leaves
+-- them out: it is about strings, and a limit takes nothing while the sun is low.
+-- modeled_available_ac_kw starts from the measured tracker angles and takes off strings and
+-- limits, so it reflects every hardware state the pipeline sees.
 
 with inputs as (
     select * from {{ ref('int_model_inputs_15m') }}
@@ -46,6 +50,16 @@ hardware as (
     from {{ ref('int_inverter_status_15m') }} as st
     join {{ ref('int_inverter_missing_dc_daily') }} as h using (system_id, metric_id, local_date)
     group by st.system_id, st.interval_start_utc
+),
+
+limits as (
+    select
+        system_id,
+        interval_start_utc,
+        coalesce(sum(lost_kw) filter (where limit_cause = 'power_limit'), 0) as power_limit_kw,
+        coalesce(sum(lost_kw) filter (where limit_cause = 'module_off'), 0) as modules_off_kw
+    from {{ ref('fct_inverter_limits_15m') }}
+    group by all
 ),
 
 joined as (
@@ -75,7 +89,10 @@ joined as (
         hw.strings_missing_fraction,
         1 - hw.inverters_off_fraction - hw.strings_missing_fraction as available_fraction,
         m.modeled_ac_kw_measured_angles
-            * (1 - hw.inverters_off_fraction - hw.strings_missing_fraction) as modeled_available_ac_kw,
+            * (1 - hw.inverters_off_fraction - hw.strings_missing_fraction)
+            - coalesce(lim.power_limit_kw, 0) - coalesce(lim.modules_off_kw, 0) as modeled_available_ac_kw,
+        coalesce(lim.power_limit_kw, 0) as power_limit_kw,
+        coalesce(lim.modules_off_kw, 0) as modules_off_kw,
         coalesce(m.is_modeled, false) as is_modeled,
         p.ac_limit_kw,
         m.modeled_ac_kw >= p.ac_limit_kw * 0.999 as is_modeled_clipping,
@@ -91,6 +108,7 @@ joined as (
     left join model as m using (system_id, interval_start_utc)
     left join excluded as e using (system_id, interval_start_utc)
     left join hardware as hw using (system_id, interval_start_utc)
+    left join limits as lim using (system_id, interval_start_utc)
     join {{ ref('int_system_parameters') }} as p using (system_id)
 )
 
