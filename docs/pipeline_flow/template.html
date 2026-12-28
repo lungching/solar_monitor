@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar pipeline flow</title>
+<meta name="claude:search" content="An interactive map of a solar data pipeline built with Dagster, dbt, DuckDB and pvlib, covering two PV plants. Click any step in the layered asset graph to see what it does, how many rows it holds, real example rows and the tests that guard it. Black and white Swiss-style diagram with one red highlight, plus the run order, how the data changes shape, where one plant's missing energy went, and monthly results.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#6b6b6b,#9a9a9a);--rule:light-dark(#d9d9d9,#2e2e2e);--soft:light-dark(#f3f3f3,#1a1a1a);--red:light-dark(#e4002b,#ff3b55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{border-top:10px solid var(--ink)}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 14px;max-width:22ch}
+h2{font-stretch:112%;font-weight:800;font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 8px}
+h3{font-weight:700;font-size:20px;margin:0 0 4px;overflow-wrap:anywhere}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:18px;color:var(--mute);margin:0}
+.lede b{color:var(--ink);font-weight:600}
+.main{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.main.wrap{max-width:1480px}
+.scroll{overflow-x:auto}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+svg.graph{width:100%;min-width:820px;height:auto;display:block;color:var(--ink)}
+.node{cursor:pointer}
+.node rect{stroke:currentColor;stroke-width:1.5}
+.node.py rect{fill:var(--ink)}
+.node.py text{fill:var(--bg)}
+.node.dbt rect{fill:var(--bg)}
+.node.ext rect{fill:var(--bg);stroke-dasharray:4 3}
+.node text{fill:currentColor;font:600 12px Archivo,sans-serif}
+.node text.sub{font-weight:400;font-size:11px;opacity:.75}
+.node.on rect{stroke:var(--red);stroke-width:3}
+.node.py.on rect{fill:var(--red)}
+.node:focus-visible rect{stroke:var(--red);stroke-width:3}
+.node:focus{outline:none}
+.edge{fill:none;stroke:currentColor;stroke-width:1;opacity:.28}
+.edge.minor{opacity:0}
+.edge.hot{stroke:var(--red);opacity:1;stroke-width:1.75}
+.lane text{font:700 12px Archivo,sans-serif;fill:currentColor}
+.lane text.t{font-weight:400;fill:var(--mute)}
+.lane line{stroke:var(--rule)}
+aside{border-top:4px solid var(--ink);padding-top:14px;position:sticky;top:12px}
+@media(max-width:900px){aside{position:static}}
+.kind{font-size:14px;color:var(--mute);margin-bottom:10px}
+.kind b{color:var(--red);font-weight:700}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0;border-block:1px solid var(--rule);padding:8px 0}
+.stats div{font-size:13px;color:var(--mute)}
+.stats strong{display:block;font-size:24px;color:var(--ink);font-stretch:112%;font-weight:800;line-height:1.2}
+.links{font-size:14px;margin:0 0 12px}
+.links span{color:var(--mute)}
+.links button{font:inherit;font-size:14px;background:none;border:0;padding:2px 0;margin-right:10px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;cursor:pointer;min-height:32px}
+.links button:hover,.links button:focus-visible{text-decoration-color:var(--red);outline:none}
+table{border-collapse:collapse;font-size:13px;width:100%}
+th,td{text-align:left;padding:5px 10px 5px 0;border-bottom:1px solid var(--rule);white-space:nowrap;vertical-align:top}
+th{font-weight:700}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.label{font-size:13px;font-weight:700;margin:16px 0 4px}
+ul.tests{list-style:none;padding:0;margin:0;font-size:14px;columns:2 200px;column-gap:20px}
+ul.tests li{padding:3px 0;border-bottom:1px solid var(--rule);break-inside:avoid}
+.steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:16px}
+@media(max-width:700px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step{border-top:4px solid var(--ink);padding:10px 8px 10px 0}
+.step.on{border-top-color:var(--red)}
+.step .n{font-stretch:112%;font-weight:800;font-size:28px;line-height:1}
+.step.on .n{color:var(--red)}
+.step .nm{font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.step .d{font-size:13px;color:var(--mute)}
+.rows{margin-top:16px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) minmax(0,7em);gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule)}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) minmax(0,5.5em)}.row .bar{grid-column:1/-1;grid-row:2}}
+.row .nm{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.row .nm span{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.bar{height:18px;background:var(--soft)}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar.long i{background:var(--red)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.plants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 40px;margin-top:20px}
+.plants svg{width:100%;height:260px;display:block}
+.plants text{font:13px Archivo,sans-serif;fill:var(--mute)}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;margin-top:14px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;border:2px solid var(--ink)}
+.key i.adj{background:var(--red);border-color:var(--red)}
+footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:no-preference){.edge,.node rect{transition:stroke .15s,opacity .15s}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>How two plants' raw data becomes a health report</h1>
+    <p class="lede">Sensor files from a fixed array in California (<b>2107</b>) and a tracking plant in Colorado (<b>9068</b>) become expected output, measured output, and a cause for the difference. <b>Dagster</b> runs it, <b>dbt</b> cleans and compares, <b>pvlib</b> models. Click any box.</p>
+  </div>
+</header>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap main">
+    <figure>
+      <div class="scroll">
+        <svg class="graph" id="graph" role="group" aria-label="Layered asset graph of the pipeline, from source files at the top through landing, staging, sun position, equipment checks, the pvlib model and result tables to the dashboard."></svg>
+      </div>
+      <figcaption>Black boxes run Python, white boxes are dbt, dashed boxes sit outside Dagster's run. Grey arrows show the main path; select a box to see every arrow in and out of it.</figcaption>
+    </figure>
+    <aside id="detail" aria-live="polite"></aside>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Dagster runs it in seven steps, one at a time</h2>
+    <p>Each pvlib step splits the dbt project, because one dbt step can't run both before and after it. Steps run one at a time because DuckDB lets only one process write to the database file.</p>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Long in the middle, wide at both ends</h2>
+    <p>The raw files have one column per sensor. Staging unpivots them to one row per reading, so each cleaning rule is written once for every sensor. The data then narrows to a 15-minute grid, combines sensors by role, and pivots back to one wide row per interval for pvlib.</p>
+    <div class="rows" id="shape"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>What comes out: a cause for each missing megawatt-hour</h2>
+    <p>Energy lost to equipment at 9068 from January 2024 to April 2025, in MWh.</p>
+    <div class="rows" id="losses"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>With equipment accounted for, 9068 lands close to the model</h2>
+    <p>Measured energy divided by modeled energy, by month. 1.0 means the plant made what the model expects. 2107 runs about 9% above its model even with equipment accounted for, most likely because the standard loss assumptions are too high for that site.</p>
+    <div class="key"><span><i></i>Performance index, as measured</span><span><i class="adj"></i>With equipment losses taken out</span></div>
+    <div class="plants" id="plants"></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">Counts, example rows and results come from the pipeline's DuckDB warehouse, built <span id="built"></span>. Arrows come from Dagster's asset graph. Source data: Solar Data Prize systems 2107 and 9068, OEDI PVDAQ data lake.</div>
+</footer>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const E = D.edges;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const full = n => n.toLocaleString('en-US');
+const big = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : full(n);
+
+const LANES = [
+  ['Source', 'download'], ['Landing', 'Python'], ['Seeds', 'dbt'], ['Staging', 'dbt'],
+  ['Sun position', 'Python · pvlib'], ['15-minute grid', 'dbt'], ['Equipment', 'dbt · per interval'],
+  ['Equipment', 'dbt · per day'], ['Model', 'Python · pvlib'], ['Performance', 'dbt marts'],
+  ['Health', 'dbt marts'], ['Dashboard', 'Python'],
+];
+
+// One box per asset (files, metadata and seeds are grouped). build.py checks these names
+// against Dagster's asset graph and stops if one is missing.
+const N = {
+  oedi: {lane: 0, col: 1.5, kind: 'ext', label: 'OEDI PVDAQ files', sub: '10 CSVs + metadata', what: 'Outside Dagster · downloaded by hand',
+    desc: 'Solar Data Prize files for systems 2107 and 9068 from the OEDI PVDAQ data lake, with a metadata JSON per system that describes every metric. Dagster shows them in the graph but does not produce them.'},
+  raw_files: {lane: 1, col: 1, step: 0, label: '10 measurement files', sub: 'wide · Parquet', what: 'Python assets · one per CSV',
+    desc: 'Each CSV copied to Parquet with the same columns and values; only the timestamp is parsed. Every run logs row counts, date range, nulls, duplicate timestamps and the source file hash. The 188 MB tracker file is read in chunks to stay within memory.',
+    checks: ['every column ends in a metric ID found in the metadata (one check per file)']},
+  raw_metadata: {lane: 1, col: 2, step: 0, label: 'metadata', sub: '2 JSON copies, flattened', what: 'Python assets · an untouched copy, then a flattened table',
+    desc: 'The JSON is kept byte for byte, then flattened to units, sensor type and aggregation per metric. If the flattening ever has a bug, the copy is still there to rerun from.',
+    checks: ['row count equals metrics in the JSON', 'every metric has every expected field', 'metric IDs unique and match their keys']},
+  seeds: {lane: 2, col: 0, step: 1, label: '6 seeds', sub: 'hand-kept facts & choices', what: 'dbt seeds · CSV files in dbt/seeds/',
+    desc: 'Facts and choices kept by hand, never logic. sensor_roles picks which sensors fill each role, sources records each file\'s interval and timestamp convention, and system_parameters holds every model input with where it came from: metadata, inferred or assumed.'},
+  stg_known_outages: {lane: 3, col: 0, step: 1, what: 'dbt model · staging',
+    desc: 'Annotated outages with local-time windows converted to UTC. A test fails on any seed time that falls in a skipped or repeated daylight-saving hour without an explicit offset.'},
+  stg_measurements: {lane: 3, col: 1, step: 1, long: true, what: 'dbt model · staging · the long table',
+    desc: 'Every reading of every listed sensor, one row each. All cleaning happens here, once, driven by the seeds: unpivot the wide files, null placeholder codes such as 6553.4 volts at night and sensors frozen on one value, convert units, and turn local time into UTC interval starts. raw_value sits beside value, so every change is visible.'},
+  stg_metadata_metrics: {lane: 3, col: 2, step: 1, what: 'dbt model · staging',
+    desc: 'The flattened metadata, typed and renamed. Its units drive the conversions, and its sensor names tell the equipment checks which inverter, module, combiner or tracker a reading belongs to.'},
+  stg_interval_spine_15m: {lane: 3, col: 3, step: 1, label: 'stg_interval_spine_15m', what: 'dbt model · staging',
+    desc: 'Every 15-minute interval from first to last reading, so a missing interval becomes an explicit row downstream instead of an absent one.'},
+  solar_position: {lane: 4, col: 3, step: 2, what: 'Python asset · pvlib',
+    desc: 'Sun elevation, zenith and azimuth at the midpoint of every interval. dbt can\'t run pvlib, so this is its own step between staging and the grid.'},
+  int_outage_intervals: {lane: 5, col: 0, step: 3, what: 'dbt model · intermediate',
+    desc: 'Known outages expanded to the intervals and roles each one touches, so marts exclude exactly what an outage affects.'},
+  int_sensor_15m: {lane: 5, col: 1, step: 3, long: true, what: 'dbt model · intermediate',
+    desc: 'Each sensor on the 15-minute grid. Averaged sensors take the mean of their readings and count them against how many the file should deliver. Hourly weather samples are interpolated to the interval midpoint. The method column says which happened.'},
+  int_role_15m: {lane: 5, col: 2, step: 3, long: true, what: 'dbt model · intermediate',
+    desc: 'One value per role per interval: inverters summed, only when all report; the median of 9068\'s three working thermocouples and of its 224 trackers; a backup irradiance sensor when the primary has a gap.'},
+  int_model_inputs_15m: {lane: 5, col: 3, step: 3, what: 'dbt model · intermediate · back to wide',
+    desc: 'Roles pivoted to columns: one row per plant and interval with irradiance, temperature, wind, tracker angle, power and a completeness flag per input. This is what pvlib reads, and the easiest table to look at by eye.'},
+  int_system_parameters: {lane: 5, col: 4, step: 3, what: 'dbt model · intermediate',
+    desc: 'The parameters seed pivoted to one row per plant. The model step refuses to run if a parameter it needs is missing.'},
+  int_module_status_15m: {lane: 6, col: 0, step: 3, what: 'dbt model · intermediate',
+    desc: 'Whether each of the eight power modules inside 9068\'s two central inverters was producing, off or silent.'},
+  int_inverter_limit_15m: {lane: 6, col: 1, step: 3, what: 'dbt model · intermediate',
+    desc: 'Whether something held an inverter below what its panels could give. An inverter makes less than it could by pushing its panels to a higher voltage, while clouds and dirt cut output without raising the voltage much. If a module was off at the time, the limit is put down to that; otherwise it is a power limit.'},
+  int_inverter_status_15m: {lane: 6, col: 2, step: 3, what: 'dbt model · intermediate',
+    desc: 'What each inverter was doing: producing, off while the sun was up, or not reporting. An off inverter\'s 0 kW is a valid reading, so the status is what marks it.'},
+  int_tracker_status_15m: {lane: 6, col: 3, step: 3, long: true, what: 'dbt model · intermediate',
+    desc: 'Each of 9068\'s 224 trackers against the plant\'s median angle: tracking, misaligned, stuck or silent, and whether its whole block was off at once.'},
+  int_combiner_health_daily: {lane: 7, col: 1, step: 3, what: 'dbt model · intermediate',
+    desc: 'Each of 9068\'s 24 combiner boxes against its own healthy size and the rest of the plant. A healthy combiner moves about 1% from day to day, so a 10% step stands out. Combiner 2.01 produced nothing in all 16 months.'},
+  int_inverter_health_daily: {lane: 7, col: 2, step: 3, what: 'dbt model · intermediate',
+    desc: 'Each inverter\'s day, compared with the other inverters. At 2107 the output drops in steps of a sixth, so the model can count how many of an inverter\'s six strings are working.'},
+  int_inverter_missing_dc_daily: {lane: 7, col: 3, step: 3, label: 'int_inverter_missing_dc', what: 'dbt model · intermediate · int_inverter_missing_dc_daily',
+    desc: 'The share of each inverter\'s panels not producing while it ran, from string counts at 2107 and combiner currents at 9068. One number both plants can share downstream.'},
+  modeled_output: {lane: 8, col: 1, step: 4, sub: 'pvlib · PVWatts', what: 'Python asset · pvlib',
+    desc: 'The expected output. At 2107 the irradiance sensor faces about 14° west of the array, so its reading is split into direct and diffuse light and moved onto the array\'s plane. At 9068 every tracker is put where ideal tracking would point it, and light lost to rows shading each other is removed. Then come cell temperature, DC power and AC power.'},
+  tracker_irradiance_15m: {lane: 8, col: 3, step: 4, long: true, what: 'Python asset · written by the same step as modeled_output',
+    desc: 'How much more or less light each tracker caught at its own angle than at the plant\'s angle. It prices each misaligned tracker in kilowatt-hours.'},
+  fct_inverter_limits_15m: {lane: 9, col: 0, step: 5, what: 'dbt model · mart',
+    desc: 'Every interval in which an inverter was held down, why, and the power lost above the ceiling.'},
+  fct_performance_15m: {lane: 9, col: 1, step: 5, what: 'dbt model · mart',
+    desc: 'Measured against modeled power, with the reason any interval is left out (night, sun below 10°, a known outage, incomplete inputs) and the loss split by equipment.'},
+  fct_performance_daily: {lane: 9, col: 2, step: 5, what: 'dbt model · mart',
+    desc: 'Daily energy and two indexes. The performance index is measured over modeled. The hardware-adjusted index takes equipment losses out first, so what remains points to the panels.'},
+  fct_performance_monthly: {lane: 9, col: 3, step: 5, what: 'dbt model · mart', desc: 'The monthly roll-up behind the charts at the end of this page.'},
+  fct_meter_reconciliation_daily: {lane: 9, col: 4, step: 5, label: 'fct_meter_reconciliation', what: 'dbt model · mart · fct_meter_reconciliation_daily',
+    desc: 'The inverter sum against 2107\'s revenue meter. The inverters read about 1.6% higher, which fits transformer and cable losses, and a test keeps the median ratio in its band. 9068\'s meter readings are unusable, so it has no reconciliation.'},
+  fct_module_health_daily: {lane: 10, col: 0, step: 5, what: 'dbt model · mart', desc: 'Each inverter power module\'s day, with the energy lost while one was off.'},
+  fct_inverter_health_daily: {lane: 10, col: 1, step: 5, what: 'dbt model · mart',
+    desc: 'Each inverter\'s day in one status (healthy, off, strings or combiners down, output limited, module down), with the energy it cost.'},
+  fct_combiner_health_daily: {lane: 10, col: 2, step: 5, what: 'dbt model · mart', desc: 'Each combiner\'s day, with the energy its missing panels cost.'},
+  fct_tracker_health_daily: {lane: 10, col: 3, step: 5, what: 'dbt model · mart', desc: 'Each tracker\'s day, with the energy its pointing cost.'},
+  extracts: {lane: 11, col: 1, step: 6, label: 'dashboard extracts', sub: '6 small Parquet files', what: 'Python asset',
+    desc: 'Daily extracts of the marts, small enough to publish next to the app. The dashboard reads these and never opens the warehouse, so it can\'t block a pipeline run.'},
+  app: {lane: 11, col: 2, kind: 'ext', label: 'Streamlit dashboard', sub: 'status first, then details', what: 'Outside Dagster · dashboard/app.py',
+    desc: 'Shows a status for each part of the plant: green within tolerance, amber or red when it isn\'t, each leading to its details. A healthy plant takes one glance.'},
+};
+
+// Arrows drawn when their box isn't selected; the rest appear on selection.
+const MAIN = new Set(`oedi>raw_files oedi>raw_metadata raw_files>stg_measurements raw_metadata>stg_metadata_metrics
+  seeds>stg_measurements stg_metadata_metrics>stg_measurements seeds>stg_known_outages stg_interval_spine_15m>solar_position
+  stg_known_outages>int_outage_intervals stg_measurements>int_sensor_15m solar_position>int_model_inputs_15m
+  int_sensor_15m>int_role_15m int_role_15m>int_model_inputs_15m int_sensor_15m>int_module_status_15m int_sensor_15m>int_inverter_limit_15m
+  int_sensor_15m>int_inverter_status_15m int_model_inputs_15m>int_tracker_status_15m int_module_status_15m>int_inverter_limit_15m
+  int_inverter_status_15m>int_inverter_limit_15m int_inverter_status_15m>int_inverter_health_daily int_inverter_limit_15m>int_combiner_health_daily
+  int_inverter_health_daily>int_inverter_missing_dc_daily int_inverter_health_daily>int_combiner_health_daily
+  int_tracker_status_15m>tracker_irradiance_15m modeled_output>fct_performance_15m fct_inverter_limits_15m>fct_performance_15m
+  fct_performance_15m>fct_performance_daily fct_performance_daily>fct_performance_monthly fct_performance_15m>fct_module_health_daily
+  fct_performance_15m>fct_inverter_health_daily fct_performance_15m>fct_combiner_health_daily fct_performance_15m>fct_tracker_health_daily
+  fct_inverter_health_daily>extracts extracts>app`.split(/\s+/));
+
+const STEPS = [
+  ['Landing', 'CSVs and metadata to Parquet, with checks'],
+  ['dbt_staging', 'seeds, then one cleaned long table'],
+  ['solar_position', 'pvlib sun angles for every interval'],
+  ['dbt_intermediate', '15-minute grid and equipment status'],
+  ['modeled_output', 'pvlib expected output'],
+  ['dbt_marts', 'performance, losses and health'],
+  ['extracts', 'small files for the dashboard'],
+];
+
+const W = 940, LX = 116, LH = 72, TOP = 4, BW = 156, BH = 42, GAP = (W - LX - 5 * BW) / 4;
+const H = TOP + LANES.length * LH;
+for (const [k, n] of Object.entries(N)) {
+  n.k = k; n.label ||= k;
+  n.x = LX + n.col * (BW + GAP);
+  n.y = TOP + n.lane * LH + (LH - BH) / 2;
+}
+const cx = n => n.x + BW / 2;
+
+function edgePath(a, b) {
+  if (a.lane === b.lane) {
+    if (Math.abs(a.col - b.col) > 1) {
+      const y = a.y + BH, d = y + 22;
+      return `M${cx(a)},${y} C${cx(a)},${d} ${cx(b)},${d} ${cx(b)},${y + 2}`;
+    }
+    const right = a.x < b.x;
+    return `M${right ? a.x + BW : a.x},${a.y + BH / 2} H${right ? b.x - 1 : b.x + BW + 1}`;
+  }
+  const x1 = cx(a), y1 = a.y + BH, x2 = cx(b), y2 = b.y - 2, m = Math.min(60, (y2 - y1) / 2);
+  return `M${x1},${y1} C${x1},${y1 + m} ${x2},${y2 - m} ${x2},${y2}`;
+}
+
+const svg = document.getElementById('graph');
+svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+const head = (id, fill) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${fill}"/></marker>`;
+svg.innerHTML = `<defs>${head('ah', 'currentColor')}${head('ahr', 'var(--red)')}</defs>` +
+  LANES.map(([name, tool], i) => `<g class="lane"><line x1="0" x2="${W}" y1="${TOP + i * LH}" y2="${TOP + i * LH}"/>` +
+    `<text x="0" y="${TOP + i * LH + LH / 2 - 3}">${name}</text><text class="t" x="0" y="${TOP + i * LH + LH / 2 + 13}">${tool}</text></g>`).join('') +
+  E.map(([a, b], i) => `<path class="edge ${MAIN.has(a + '>' + b) ? '' : 'minor'}" id="e${i}" d="${edgePath(N[a], N[b])}" marker-end="url(#ah)"/>`).join('') +
+  Object.values(N).map(n => {
+    const d = D[n.k] || {};
+    const sub = n.sub || `${n.long ? 'long' : 'wide'} · ${big(d.rows)} rows`;
+    const kind = n.kind || (n.what.startsWith('Python') ? 'py' : 'dbt');
+    return `<g class="node ${kind}" id="n-${n.k}" data-k="${n.k}" tabindex="0" role="button" aria-label="${esc(n.label)}">` +
+      `<rect x="${n.x}" y="${n.y}" width="${BW}" height="${BH}" rx="2"/>` +
+      `<text x="${cx(n)}" y="${n.y + 17}" text-anchor="middle">${esc(n.label)}</text>` +
+      `<text class="sub" x="${cx(n)}" y="${n.y + 32}" text-anchor="middle">${esc(sub)}</text></g>`;
+  }).join('');
+
+document.getElementById('steps').innerHTML = STEPS.map(([nm, d], i) =>
+  `<div class="step"><div class="n">${i + 1}</div><div class="nm">${esc(nm)}</div><div class="d">${esc(d)}</div></div>`).join('');
+
+function table(s) {
+  return `<div class="scroll"><table><thead><tr>${s.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
+    s.rows.map(r => `<tr>${r.map(v => `<td class="${v !== '' && !isNaN(v) ? 'num' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('') +
+    `</tbody></table></div>`;
+}
+const cells = pairs => `<div class="stats">${pairs.map(([v, t]) => `<div><strong>${esc(v)}</strong>${esc(t)}</div>`).join('')}</div>`;
+
+function show(k) {
+  const n = N[k], d = D[k] || {};
+  document.querySelectorAll('.node').forEach(g => g.classList.toggle('on', g.dataset.k === k));
+  E.forEach(([a, b], i) => {
+    const el = document.getElementById('e' + i), hot = a === k || b === k;
+    el.classList.toggle('hot', hot);
+    el.setAttribute('marker-end', hot ? 'url(#ahr)' : 'url(#ah)');
+  });
+  document.querySelectorAll('.step').forEach((s, i) => s.classList.toggle('on', i === n.step));
+  const btns = ks => ks.length ? ks.map(x => `<button data-k="${x}">${esc(N[x].label)}</button>`).join('') : '<span>nothing</span>';
+  let stats = '';
+  if (d.files) stats = cells(d.files.map(([t, r, c]) => [big(r), `${t} · ${c} columns`]));
+  else if (d.counts) stats = cells(Object.entries(d.counts).map(([t, c]) => [big(c), t]));
+  else if (d.systems) stats = cells([...d.systems.map(([s, r]) => [full(r), `rows for ${s}`]), [d.cols, 'columns']]);
+  else if (d.rows) stats = cells([[full(d.rows), 'rows'], [d.cols, 'columns']]);
+  const checks = n.checks || d.tests || [];
+  document.getElementById('detail').innerHTML =
+    `<h3>${esc(n.label)}</h3><div class="kind">${esc(n.what)}${n.step != null ? ` · <b>step ${n.step + 1}</b>` : ''}</div>` +
+    `<p>${esc(n.desc)}</p>${stats}` +
+    `<p class="links"><span>Reads from </span>${btns(E.filter(e => e[1] === k).map(e => e[0]))}<br><span>Feeds </span>${btns(E.filter(e => e[0] === k).map(e => e[1]))}</p>` +
+    (d.sample ? `<div class="label">Example rows${k === 'seeds' ? ' (sensor_roles)' : k === 'extracts' ? ' (units_daily)' : k === 'raw_files' ? ' (2107 electrical)' : ''}</div>${table(d.sample)}` : '') +
+    (checks.length ? `<div class="label">${n.checks ? 'Dagster asset checks' : 'dbt tests'}</div><ul class="tests">${checks.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
+}
+
+svg.addEventListener('click', e => { const g = e.target.closest('.node'); if (g) show(g.dataset.k); });
+svg.addEventListener('keydown', e => { const g = e.target.closest('.node'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(g.dataset.k); } });
+document.getElementById('detail').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (b) { show(b.dataset.k); document.getElementById('n-' + b.dataset.k).focus(); }
+});
+
+const bars = (id, rows, red) => {
+  const max = Math.max(...rows.map(r => r[2]));
+  document.getElementById(id).innerHTML = rows.map(([nm, how, v, text], i) =>
+    `<div class="row"><div class="nm">${esc(nm)}${how ? `<span>${esc(how)}</span>` : ''}</div>` +
+    `<div class="bar ${red(i) ? 'long' : ''}"><i style="width:${Math.max(0.4, 100 * v / max).toFixed(2)}%"></i></div><div class="v">${esc(text)}</div></div>`).join('');
+};
+const SH = [
+  ['raw_files', '10 raw files', '1 row per timestamp, 1 column per sensor'], ['stg_measurements', '', '1 row per sensor reading'],
+  ['int_sensor_15m', '', '1 row per sensor per 15 minutes'], ['int_role_15m', '', '1 row per role per 15 minutes'],
+  ['int_model_inputs_15m', '', '1 row per plant per 15 minutes'], ['fct_performance_daily', '', '1 row per plant per day'],
+];
+bars('shape', SH.map(([k, nm, how]) => [nm || k, how, D[k].rows, full(D[k].rows)]), i => N[SH[i][0]].long);
+bars('losses', D.losses.map(([nm, v]) => [nm, '', v, Math.round(v)]), i => D.losses[i][0] === 'Output held down');
+document.getElementById('built').textContent = D.totals.built;
+
+// Monthly results: one chart per plant on the same scale.
+const PL = [[2107, '2107, California, 2024'], [9068, '9068, Colorado, January 2024 to April 2025']];
+document.getElementById('plants').innerHTML = PL.map(([s, t]) => `<div><div class="label">${t}</div><svg id="p${s}" role="img" aria-label="Monthly performance index and hardware-adjusted index for system ${s}"></svg></div>`).join('');
+function plants() {
+  for (const [s] of PL) {
+    const el = document.getElementById('p' + s), w = el.clientWidth, h = 260, rows = D.months.filter(m => m[0] === s);
+    if (!w) continue;
+    const y = v => 14 + (1.15 - v) / 0.45 * (h - 44), x = i => 44 + (i + 0.5) * (w - 48) / rows.length;
+    const every = Math.ceil(rows.length * 48 / (w - 48));
+    el.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    el.innerHTML = [0.7, 0.8, 0.9, 1, 1.1].map(v => `<line x1="40" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 1 ? 'var(--ink)' : 'var(--rule)'}"/><text x="0" y="${y(v) + 4}">${v.toFixed(1)}</text>`).join('') +
+      rows.map(([, m, a, b], i) => `<g><title>${m}: ${a.toFixed(2)} as measured, ${b.toFixed(2)} with equipment losses taken out</title>` +
+        `<rect x="${x(i) - 12}" y="0" width="24" height="${h}" fill="transparent"/>` +
+        `<line x1="${x(i)}" x2="${x(i)}" y1="${y(a)}" y2="${y(b)}" stroke="var(--mute)" stroke-width="2"/>` +
+        `<circle cx="${x(i)}" cy="${y(a)}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><circle cx="${x(i)}" cy="${y(b)}" r="5.5" fill="var(--red)"/></g>` +
+        (i % every ? '' : `<text x="${x(i)}" y="${h - 6}" text-anchor="${x(i) > w - 26 ? 'end' : 'middle'}">${m}</text>`)).join('');
+  }
+}
+plants();
+const ro = new ResizeObserver(plants);
+ro.observe(document.getElementById('plants'));
+
+show('int_inverter_limit_15m');
+}
+</script>
+</body>
+</html>

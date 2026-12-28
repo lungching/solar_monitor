@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar pipeline flow</title>
+<meta name="claude:search" content="An interactive map of a solar data pipeline built with Dagster, dbt, DuckDB and pvlib, covering two PV plants. Click any step in the layered asset graph to see what it does, how many rows it holds, real example rows and the tests that guard it. Black and white Swiss-style diagram with one red highlight, plus the run order, how the data changes shape, where one plant's missing energy went, and monthly results.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#6b6b6b,#9a9a9a);--rule:light-dark(#d9d9d9,#2e2e2e);--soft:light-dark(#f3f3f3,#1a1a1a);--red:light-dark(#e4002b,#ff3b55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{border-top:10px solid var(--ink)}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 14px;max-width:22ch}
+h2{font-stretch:112%;font-weight:800;font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 8px}
+h3{font-weight:700;font-size:20px;margin:0 0 4px;overflow-wrap:anywhere}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:18px;color:var(--mute);margin:0}
+.lede b{color:var(--ink);font-weight:600}
+.main{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.main.wrap{max-width:1480px}
+.scroll{overflow-x:auto}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+svg.graph{width:100%;min-width:820px;height:auto;display:block;color:var(--ink)}
+.node{cursor:pointer}
+.node rect{stroke:currentColor;stroke-width:1.5}
+.node.py rect{fill:var(--ink)}
+.node.py text{fill:var(--bg)}
+.node.dbt rect{fill:var(--bg)}
+.node.ext rect{fill:var(--bg);stroke-dasharray:4 3}
+.node text{fill:currentColor;font:600 12px Archivo,sans-serif}
+.node text.sub{font-weight:400;font-size:11px;opacity:.75}
+.node.on rect{stroke:var(--red);stroke-width:3}
+.node.py.on rect{fill:var(--red)}
+.node:focus-visible rect{stroke:var(--red);stroke-width:3}
+.node:focus{outline:none}
+.edge{fill:none;stroke:currentColor;stroke-width:1;opacity:.28}
+.edge.minor{opacity:0}
+.edge.hot{stroke:var(--red);opacity:1;stroke-width:1.75}
+.lane text{font:700 12px Archivo,sans-serif;fill:currentColor}
+.lane text.t{font-weight:400;fill:var(--mute)}
+.lane line{stroke:var(--rule)}
+aside{border-top:4px solid var(--ink);padding-top:14px;position:sticky;top:12px}
+@media(max-width:900px){aside{position:static}}
+.kind{font-size:14px;color:var(--mute);margin-bottom:10px}
+.kind b{color:var(--red);font-weight:700}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0;border-block:1px solid var(--rule);padding:8px 0}
+.stats div{font-size:13px;color:var(--mute)}
+.stats strong{display:block;font-size:24px;color:var(--ink);font-stretch:112%;font-weight:800;line-height:1.2}
+.links{font-size:14px;margin:0 0 12px}
+.links span{color:var(--mute)}
+.links button{font:inherit;font-size:14px;background:none;border:0;padding:2px 0;margin-right:10px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;cursor:pointer;min-height:32px}
+.links button:hover,.links button:focus-visible{text-decoration-color:var(--red);outline:none}
+table{border-collapse:collapse;font-size:13px;width:100%}
+th,td{text-align:left;padding:5px 10px 5px 0;border-bottom:1px solid var(--rule);white-space:nowrap;vertical-align:top}
+th{font-weight:700}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.label{font-size:13px;font-weight:700;margin:16px 0 4px}
+ul.tests{list-style:none;padding:0;margin:0;font-size:14px;columns:2 200px;column-gap:20px}
+ul.tests li{padding:3px 0;border-bottom:1px solid var(--rule);break-inside:avoid}
+.steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:16px}
+@media(max-width:700px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.step{border-top:4px solid var(--ink);padding:10px 8px 10px 0}
+.step.on{border-top-color:var(--red)}
+.step .n{font-stretch:112%;font-weight:800;font-size:28px;line-height:1}
+.step.on .n{color:var(--red)}
+.step .nm{font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.step .d{font-size:13px;color:var(--mute)}
+.rows{margin-top:16px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) minmax(0,7em);gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule)}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) minmax(0,5.5em)}.row .bar{grid-column:1/-1;grid-row:2}}
+.row .nm{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.row .nm span{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.bar{height:18px;background:var(--soft)}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar.long i{background:var(--red)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.plants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 40px;margin-top:20px}
+.plants svg{width:100%;height:260px;display:block}
+.plants text{font:13px Archivo,sans-serif;fill:var(--mute)}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;margin-top:14px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:7px;border:2px solid var(--ink)}
+.key i.adj{background:var(--red);border-color:var(--red)}
+footer{border-top:1px solid var(--rule);font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:no-preference){.edge,.node rect{transition:stroke .15s,opacity .15s}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>How two plants' raw data becomes a health report</h1>
+    <p class="lede">Sensor files from a fixed array in California (<b>2107</b>) and a tracking plant in Colorado (<b>9068</b>) become expected output, measured output, and a cause for the difference. <b>Dagster</b> runs it, <b>dbt</b> cleans and compares, <b>pvlib</b> models. Click any box.</p>
+  </div>
+</header>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap main">
+    <figure>
+      <div class="scroll">
+        <svg class="graph" id="graph" role="group" aria-label="Layered asset graph of the pipeline, from source files at the top through landing, staging, sun position, equipment checks, the pvlib model and result tables to the dashboard."></svg>
+      </div>
+      <figcaption>Black boxes run Python, white boxes are dbt, dashed boxes sit outside Dagster's run. Grey arrows show the main path; select a box to see every arrow in and out of it.</figcaption>
+    </figure>
+    <aside id="detail" aria-live="polite"></aside>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Dagster runs it in seven steps, one at a time</h2>
+    <p>Each pvlib step splits the dbt project, because one dbt step can't run both before and after it. Steps run one at a time because DuckDB lets only one process write to the database file.</p>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Long in the middle, wide at both ends</h2>
+    <p>The raw files have one column per sensor. Staging unpivots them to one row per reading, so each cleaning rule is written once for every sensor. The data then narrows to a 15-minute grid, combines sensors by role, and pivots back to one wide row per interval for pvlib.</p>
+    <div class="rows" id="shape"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>What comes out: a cause for each missing megawatt-hour</h2>
+    <p>Energy lost to equipment at 9068 from January 2024 to April 2025, in MWh.</p>
+    <div class="rows" id="losses"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>With equipment accounted for, 9068 lands close to the model</h2>
+    <p>Measured energy divided by modeled energy, by month. 1.0 means the plant made what the model expects. 2107 runs about 9% above its model even with equipment accounted for, most likely because the standard loss assumptions are too high for that site.</p>
+    <div class="key"><span><i></i>Performance index, as measured</span><span><i class="adj"></i>With equipment losses taken out</span></div>
+    <div class="plants" id="plants"></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">Counts, example rows and results come from the pipeline's DuckDB warehouse, built <span id="built"></span>. Arrows come from Dagster's asset graph. Source data: Solar Data Prize systems 2107 and 9068, OEDI PVDAQ data lake.</div>
+</footer>
+
+<script id="data" type="application/json">{"edges":[["fct_combiner_health_daily","extracts"],["fct_inverter_health_daily","extracts"],["fct_inverter_limits_15m","fct_inverter_health_daily"],["fct_inverter_limits_15m","fct_module_health_daily"],["fct_inverter_limits_15m","fct_performance_15m"],["fct_meter_reconciliation_daily","extracts"],["fct_module_health_daily","extracts"],["fct_performance_15m","fct_combiner_health_daily"],["fct_performance_15m","fct_inverter_health_daily"],["fct_performance_15m","fct_module_health_daily"],["fct_performance_15m","fct_performance_daily"],["fct_performance_15m","fct_tracker_health_daily"],["fct_performance_daily","extracts"],["fct_performance_daily","fct_performance_monthly"],["fct_tracker_health_daily","extracts"],["int_combiner_health_daily","fct_combiner_health_daily"],["int_combiner_health_daily","int_inverter_missing_dc_daily"],["int_inverter_health_daily","fct_inverter_health_daily"],["int_inverter_health_daily","int_combiner_health_daily"],["int_inverter_health_daily","int_inverter_missing_dc_daily"],["int_inverter_limit_15m","fct_inverter_health_daily"],["int_inverter_limit_15m","fct_inverter_limits_15m"],["int_inverter_limit_15m","int_combiner_health_daily"],["int_inverter_missing_dc_daily","fct_inverter_health_daily"],["int_inverter_missing_dc_daily","fct_inverter_limits_15m"],["int_inverter_missing_dc_daily","fct_performance_15m"],["int_inverter_status_15m","fct_combiner_health_daily"],["int_inverter_status_15m","fct_inverter_health_daily"],["int_inverter_status_15m","fct_performance_15m"],["int_inverter_status_15m","int_combiner_health_daily"],["int_inverter_status_15m","int_inverter_health_daily"],["int_inverter_status_15m","int_inverter_limit_15m"],["int_model_inputs_15m","fct_meter_reconciliation_daily"],["int_model_inputs_15m","fct_performance_15m"],["int_model_inputs_15m","int_inverter_limit_15m"],["int_model_inputs_15m","int_inverter_status_15m"],["int_model_inputs_15m","int_module_status_15m"],["int_model_inputs_15m","int_tracker_status_15m"],["int_model_inputs_15m","modeled_output"],["int_model_inputs_15m","tracker_irradiance_15m"],["int_module_status_15m","fct_module_health_daily"],["int_module_status_15m","int_inverter_limit_15m"],["int_outage_intervals","fct_meter_reconciliation_daily"],["int_outage_intervals","fct_performance_15m"],["int_role_15m","int_model_inputs_15m"],["int_sensor_15m","int_combiner_health_daily"],["int_sensor_15m","int_inverter_limit_15m"],["int_sensor_15m","int_inverter_status_15m"],["int_sensor_15m","int_module_status_15m"],["int_sensor_15m","int_outage_intervals"],["int_sensor_15m","int_role_15m"],["int_sensor_15m","int_tracker_status_15m"],["int_system_parameters","extracts"],["int_system_parameters","fct_combiner_health_daily"],["int_system_parameters","fct_inverter_health_daily"],["int_system_parameters","fct_inverter_limits_15m"],["int_system_parameters","fct_performance_15m"],["int_system_parameters","int_inverter_health_daily"],["int_system_parameters","int_inverter_limit_15m"],["int_system_parameters","int_inverter_status_15m"],["int_system_parameters","modeled_output"],["int_system_parameters","tracker_irradiance_15m"],["int_tracker_status_15m","fct_tracker_health_daily"],["int_tracker_status_15m","modeled_output"],["int_tracker_status_15m","tracker_irradiance_15m"],["modeled_output","fct_inverter_limits_15m"],["modeled_output","fct_performance_15m"],["oedi","raw_files"],["oedi","raw_metadata"],["raw_files","stg_measurements"],["raw_metadata","stg_metadata_metrics"],["seeds","extracts"],["seeds","int_model_inputs_15m"],["seeds","int_sensor_15m"],["seeds","int_system_parameters"],["seeds","modeled_output"],["seeds","solar_position"],["seeds","stg_known_outages"],["seeds","stg_measurements"],["seeds","tracker_irradiance_15m"],["solar_position","int_model_inputs_15m"],["solar_position","int_sensor_15m"],["stg_interval_spine_15m","int_model_inputs_15m"],["stg_interval_spine_15m","int_outage_intervals"],["stg_interval_spine_15m","int_sensor_15m"],["stg_interval_spine_15m","solar_position"],["stg_known_outages","extracts"],["stg_known_outages","int_outage_intervals"],["stg_measurements","int_sensor_15m"],["stg_measurements","stg_interval_spine_15m"],["stg_metadata_metrics","int_combiner_health_daily"],["stg_metadata_metrics","int_inverter_limit_15m"],["stg_metadata_metrics","int_inverter_status_15m"],["stg_metadata_metrics","int_module_status_15m"],["stg_metadata_metrics","int_tracker_status_15m"],["stg_metadata_metrics","stg_measurements"],["tracker_irradiance_15m","fct_tracker_health_daily"],["extracts","app"]],"raw_files":{"rows":1035590,"files":[["2107 electrical",88115,121],["2107 environment",32132,4],["2107 irradiance",73077,2],["2107 meter_15m",32155,2],["9068 ac_power",137249,13],["9068 dc_combiner",137249,49],["9068 environment",137249,94],["9068 irradiance",137243,5],["9068 meter",123872,15],["9068 tracker",137249,225]],"sample":{"cols":["measured_on","inv_01_ac_power_inv_149583","inv_02_ac_power_inv_149588"],"rows":[["2024-06-01 12:00","23.6","28.4"],["2024-06-01 12:05","24.0","28.9"],["2024-06-01 12:10","23.9","28.8"]]}},"raw_metadata":{"rows":563,"cols":15,"sample":{"cols":["system_id","metric_id","metric_key","units","aggregation_type"],"rows":[["2107","149574","poa_irradiance_o_149574","W/m^2","avg"],["2107","149583","inv_01_ac_power_inv_149583","kw","avg"],["9068","149726","pyranometer_(class_a)_pad_2_poa_irradiance_temp_compensated_(w/m2)_o_149726","W/m2","avg"],["9068","150143","inverter_1_ac_power_(kw)_inv_150143","kW","avg"]]}},"seeds":{"counts":{"systems":2,"sources":10,"system_parameters":34,"sensor_roles":320,"known_outages":2,"sentinel_values":2},"sample":{"cols":["system_id","metric_id","role","status","note"],"rows":[["2107","149574","poa_irradiance","primary","Only POA sensor at the site."],["9068","149724","poa_irradiance","backup","Pad 1, temperature compensated. Holds the same value for an hour or more on 129 days from May 2024 (the stuck-value rule nulls those)."],["9068","149726","poa_irradiance","primary","Pad 2, temperature compensated. On a tracker, so it reads the array plane. Never freezes; tracks inverter output slightly more steadily than pad 1 (bin/explore_9068.py)."],["9068","149730","module_temperature","excluded","Thermocouple pad 2 sensor 1: dead. Reads 3276.7 in 135,859 of 135,873 rows and 0 in the rest."]]},"tests":["accepted values: action","accepted values: cell_temperature_method","accepted values: interval_minutes","accepted values: label_convention","accepted values: mount_type","accepted values: provenance","accepted values: status","not null: outage_id","not null: system_id","not null: timezone","not null: update_interval_minutes","sensor roles metrics in metadata","sensor roles note required","sensor roles one primary per role","unique: outage_id","unique: system_id","unique: system_id, metric_id","unique: system_id, parameter","unique: system_id, source"]},"stg_metadata_metrics":{"rows":563,"cols":11,"systems":[[2107,125],[9068,438]],"sample":{"cols":["system_id","metric_id","sensor_type","units","aggregation_type"],"rows":[["2107","149574","Irradiance POA","W/m^2","avg"],["2107","149575","Temperature ambient","F","sample"],["9068","149726","Irradiance POA","W/m2","avg"],["9068","150143","AC power","kW","avg"]]},"tests":["sensor roles metrics in metadata","unique: system_id, metric_id"]},"stg_measurements":{"rows":41671261,"cols":15,"systems":[[2107,2284244],[9068,39387017]],"sample":{"cols":["system_id","metric_id","role","interval_start_utc","raw_value","value","unit","qc_flag"],"rows":[["2107","149574","poa_irradiance","2024-06-01 19:00","915.7","915.7","W/m2",""],["2107","149575","ambient_temperature","2024-06-01 19:00","80.5","26.9","degC",""],["2107","149583","inverter_ac_power","2024-06-01 19:00","23.6","23.6","kW",""],["9068","149726","poa_irradiance","2024-06-01 19:00","1029.7","1029.7","W/m2",""],["9068","150054","combiner_voltage","2024-06-01 08:00","6551.3","","V","sentinel"]]},"tests":["accepted values: qc_flag","unique: system_id, metric_id, interval_start_utc","value in role range: value"]},"stg_known_outages":{"rows":2,"cols":10,"systems":[[2107,1],[9068,1]],"sample":{"cols":["outage_id","system_id","source","action","start_local","start_utc","end_utc"],"rows":[["1","2107","irradiance","annotate","2024-10-17 16:40","2024-10-17 23:40","2024-10-19 19:10"],["2","9068","meter","annotate","2024-02-28 20:30","2024-02-29 03:30","2024-04-08 14:15"]]},"tests":["seed times are unambiguous","unique: outage_id"]},"stg_interval_spine_15m":{"rows":78774,"cols":2,"systems":[[2107,32160],[9068,46614]],"sample":{"cols":["system_id","interval_start_utc"],"rows":[["2107","2024-06-01 19:00"],["2107","2024-06-01 19:15"],["9068","2024-06-01 19:00"],["9068","2024-06-01 19:15"]]},"tests":["unique: system_id, interval_start_utc"]},"solar_position":{"rows":78774,"cols":6,"systems":[[2107,32160],[9068,46614]],"sample":{"cols":["system_id","interval_start_utc","position_time_utc","solar_elevation_deg","solar_azimuth_deg"],"rows":[["2107","2024-06-01 19:00","2024-06-01 19:07","69.0","138.9"],["9068","2024-06-01 19:00","2024-06-01 19:07","71.7","188.4"]]},"tests":[]},"int_sensor_15m":{"rows":14278698,"cols":15,"systems":[[2107,900480],[9068,13378218]],"sample":{"cols":["system_id","metric_id","role","value","method","n_valid","n_expected"],"rows":[["2107","149574","poa_irradiance","931.1","mean","3","3"],["2107","149575","ambient_temperature","27.1","interpolated","2","2"],["9068","149726","poa_irradiance","1027.6","mean","3","3"],["9068","150143","inverter_ac_power","1897.0","mean","3","3"]]},"tests":["unique: system_id, metric_id, interval_start_utc"]},"int_role_15m":{"rows":533712,"cols":9,"systems":[[2107,160800],[9068,372912]],"sample":{"cols":["system_id","role","value","sensors_used","sensors_expected","source_detail"],"rows":[["2107","inverter_ac_power","687.0","24","24","24 of 24 members"],["2107","poa_irradiance","931.1","1","1","primary 149574"],["9068","inverter_ac_power","3677.3","2","2","2 of 2 members"],["9068","module_temperature","58.2","3","3","3 of 3 members"],["9068","poa_irradiance","1027.6","2","2","primary 149726"],["9068","tracker_angle","1.117","221","224","221 of 224 members"]]},"tests":["unique: system_id, role, interval_start_utc"]},"int_outage_intervals":{"rows":175,"cols":5,"systems":[[2107,175]],"sample":{"cols":["outage_id","system_id","interval_start_utc","role","action"],"rows":[["1","2107","2024-10-17 23:30","poa_irradiance","annotate"],["1","2107","2024-10-17 23:45","poa_irradiance","annotate"],["1","2107","2024-10-18","poa_irradiance","annotate"]]},"tests":[]},"int_system_parameters":{"rows":2,"cols":22,"systems":[[2107,1],[9068,1]],"sample":{"cols":["system_id","dc_capacity_kw","ac_limit_kw","dc_losses_pct","gamma_pdc","surface_tilt","max_angle","gcr"],"rows":[["2107","893.0","720.0","11.4","-0.004","25.0","",""],["9068","4738.0","3808.0","8.680","-0.003","","60.0","0.370"]]},"tests":["not null: system_id","unique: system_id"]},"int_model_inputs_15m":{"rows":78774,"cols":21,"systems":[[2107,32160],[9068,46614]],"sample":{"cols":["system_id","solar_elevation_deg","poa_wm2","ambient_c","module_temp_c","tracker_angle_deg","inverter_ac_kw"],"rows":[["2107","69.0","931.1","27.1","","","687.0"],["9068","71.7","1027.6","29.2","58.2","1.117","3677.3"]]},"tests":["not null: solar_elevation_deg","unique: system_id, interval_start_utc"]},"int_module_status_15m":{"rows":372912,"cols":8,"systems":[[9068,372912]],"sample":{"cols":["interval_start_utc","module","inverter","ac_kw","status"],"rows":[["2024-04-15 19:00","1.1","inverter_1","488.0","producing"],["2024-04-15 19:00","1.2","inverter_1","488.4","producing"],["2024-04-15 19:00","1.3","inverter_1","0.000","off"],["2024-04-15 19:00","1.4","inverter_1","489.7","producing"]]},"tests":["accepted values: status","unique: system_id, metric_id, interval_start_utc"]},"int_inverter_limit_15m":{"rows":90151,"cols":14,"systems":[[9068,90151]],"sample":{"cols":["interval_start_utc","inverter","ac_kw","dc_voltage","voltage_rise","ceiling_kw","limit_cause"],"rows":[["2025-04-20 19:00","inverter_1","1603.0","1127.5","0.138","1600.3","power_limit"],["2025-04-20 19:00","inverter_2","1609.0","1101.7","0.121","1604.3","power_limit"]]},"tests":["accepted values: limit_cause","unique: system_id, metric_id, interval_start_utc"]},"int_inverter_status_15m":{"rows":865068,"cols":10,"systems":[[2107,771840],[9068,93228]],"sample":{"cols":["system_id","inverter","ac_kw","peer_median_kw","status"],"rows":[["2107","inv_01","24.4","21.5","producing"],["2107","inv_14","0.000","21.5","off"],["9068","inverter_1","1471.0","1455.8","producing"],["9068","inverter_2","1440.7","1455.8","producing"]]},"tests":["accepted values: status","unique: system_id, metric_id, interval_start_utc"]},"int_tracker_status_15m":{"rows":10441536,"cols":11,"systems":[[9068,10441536]],"sample":{"cols":["tracker","block","angle_deg","plant_angle_deg","deviation_deg","status"],"rows":[["1.1-203","1.1","-54.4","-53.9","-0.550","tracking"],["2.1-117","2.1","-53.8","-53.9","0.040","tracking"],["2.2-146","2.2","-53.5","-53.9","0.427","tracking"]]},"tests":["accepted values: status","unique: system_id, metric_id, interval_start_utc"]},"int_combiner_health_daily":{"rows":11664,"cols":19,"systems":[[9068,11664]],"sample":{"cols":["local_date","combiner","day_status","level","lost_fraction","size_share"],"rows":[["2024-10-15","1.08","healthy","0.985","0.000","0.088"],["2024-10-15","1.09","down","0.886","0.114","0.091"],["2024-10-15","2.01","dead","0.000","1.000","0.069"],["2024-10-15","2.06","down","0.894","0.106","0.082"]]},"tests":["accepted values: day_status","combiner sizes sum to one","not null: lost_fraction","not null: size_share","unique: system_id, metric_id, local_date"]},"int_inverter_health_daily":{"rows":9012,"cols":15,"systems":[[2107,8040],[9068,972]],"sample":{"cols":["system_id","inverter","day_status","strings_producing","level"],"rows":[["2107","inv_01","strings_down","5","0.849"],["2107","inv_05","healthy","6","1.007"],["2107","inv_14","off","6",""],["9068","inverter_1","healthy","","0.991"]]},"tests":["accepted values: day_status","inverter strings in range","not null: strings_producing","unique: system_id, metric_id, local_date"]},"int_inverter_missing_dc_daily":{"rows":9012,"cols":6,"systems":[[2107,8040],[9068,972]],"sample":{"cols":["system_id","local_date","inverter","missing_dc_fraction","missing_dc_source"],"rows":[["2107","2024-09-10","inv_01","0.167","strings"],["9068","2024-09-10","inverter_1","0.010","combiners"],["9068","2024-09-10","inverter_2","0.094","combiners"]]},"tests":["not null: missing_dc_fraction","unique: system_id, metric_id, local_date"]},"modeled_output":{"rows":78774,"cols":18,"systems":[[2107,32160],[9068,46614]],"sample":{"cols":["system_id","poa_array_wm2","effective_irradiance_wm2","cell_temp_c","modeled_dc_kw","modeled_ac_kw"],"rows":[["2107","968.5","954.2","52.8","671.0","644.8"],["9068","1027.5","1018.6","61.3","3958.9","3800.6"]]},"tests":[]},"tracker_irradiance_15m":{"rows":664936,"cols":6,"systems":[[9068,664936]],"sample":{"cols":["metric_id","interval_start_utc","angle_deg","plant_angle_deg","irradiance_ratio"],"rows":[["149827","2024-04-20 15:00","-46.1","-58.7","1.070"],["149828","2024-04-20 15:00","-46.4","-58.7","1.068"],["149829","2024-04-20 15:00","-45.7","-58.7","1.071"]]},"tests":[]},"fct_inverter_limits_15m":{"rows":3579,"cols":10,"systems":[[9068,3579]],"sample":{"cols":["interval_start_utc","inverter","limit_cause","ceiling_kw","voltage_rise","lost_kw"],"rows":[["2025-04-20 19:00","inverter_1","power_limit","1600.3","0.138","301.0"],["2025-04-20 19:00","inverter_2","power_limit","1604.3","0.121","163.9"]]},"tests":["unique: system_id, metric_id, interval_start_utc"]},"fct_performance_15m":{"rows":78774,"cols":34,"systems":[[2107,32160],[9068,46614]],"sample":{"cols":["system_id","measured_ac_kw","modeled_ac_kw","modeled_available_ac_kw","is_usable"],"rows":[["2107","687.0","644.8","640.3","True"],["9068","3677.3","3800.6","3625.6","True"]]},"tests":["accepted values: exclusion_reason","available fraction in range","modeled ac within limits","modeled when inputs complete","unique: system_id, interval_start_utc"]},"fct_performance_daily":{"rows":821,"cols":23,"systems":[[2107,335],[9068,486]],"sample":{"cols":["system_id","measured_kwh","modeled_kwh","performance_index","power_limit_kwh","hardware_adjusted_index"],"rows":[["2107","4256.7","3990.2","1.067","0.000","1.074"],["9068","38589.0","40090.9","0.963","0.000","1.006"],["9068","33951.8","38587.8","0.880","3198.7","0.997"]]},"tests":["unique: system_id, local_date"]},"fct_performance_monthly":{"rows":27,"cols":18,"systems":[[2107,11],[9068,16]],"sample":{"cols":["system_id","month","performance_index","hardware_adjusted_index","usable_fraction"],"rows":[["2107","Apr 2024","1.048","1.105","0.851"],["9068","Apr 2024","0.931","1.003","0.813"],["9068","Apr 2025","0.888","0.982","0.859"]]},"tests":["unique: system_id, month"]},"fct_meter_reconciliation_daily":{"rows":821,"cols":8,"systems":[[2107,335],[9068,486]],"sample":{"cols":["system_id","local_date","inverter_kwh","meter_kwh","inverter_to_meter_ratio"],"rows":[["2107","2024-06-01","5599.5","5485.1","1.021"],["2107","2024-06-02","5387.3","5310.9","1.014"],["2107","2024-06-03","4790.0","4716.8","1.016"]]},"tests":["reconciliation ratio in band","unique: system_id, local_date"]},"fct_module_health_daily":{"rows":3888,"cols":10,"systems":[[9068,3888]],"sample":{"cols":["local_date","module","inverter","day_status","off_intervals","lost_kwh"],"rows":[["2024-04-15","1.1","inverter_1","healthy","0","0.000"],["2024-04-15","1.2","inverter_1","healthy","0","0.000"],["2024-04-15","1.3","inverter_1","off","43","2241.1"],["2024-04-15","1.4","inverter_1","healthy","0","0.000"]]},"tests":["accepted values: day_status","unique: system_id, metric_id, local_date"]},"fct_inverter_health_daily":{"rows":9012,"cols":17,"systems":[[2107,8040],[9068,972]],"sample":{"cols":["system_id","local_date","inverter","day_status","ceiling_kw","lost_kwh"],"rows":[["2107","2024-09-10","inv_05","healthy","","0.000"],["2107","2024-09-10","inv_14","off","","202.3"],["9068","2025-04-20","inverter_1","output_limited","1600.3","1581.5"],["9068","2025-04-20","inverter_2","output_limited","1604.3","1845.5"]]},"tests":["accepted values: day_status","unique: system_id, metric_id, local_date"]},"fct_combiner_health_daily":{"rows":11664,"cols":12,"systems":[[9068,11664]],"sample":{"cols":["local_date","combiner","day_status","level","lost_kwh"],"rows":[["2024-10-15","1.08","healthy","0.985","0.000"],["2024-10-15","1.09","down","0.886","115.4"],["2024-10-15","2.01","dead","0.000","762.7"],["2024-10-15","2.06","down","0.894","96.1"]]},"tests":["unique: system_id, metric_id, local_date"]},"fct_tracker_health_daily":{"rows":108864,"cols":14,"systems":[[9068,108864]],"sample":{"cols":["local_date","tracker","block","day_status","max_deviation_deg","lost_kwh"],"rows":[["2024-07-15","1.1-203","1.1","stuck","27.0","-0.008"],["2024-07-15","2.1-117","2.1","tracking","5.893","0.006"],["2024-07-15","2.2-146","2.2","block_event","86.3","18.3"]]},"tests":["accepted values: day_status","unique: system_id, metric_id, local_date"]},"extracts":{"counts":{"annotations":2,"performance_daily":821,"reconciliation_daily":305,"systems":2,"trackers_daily":108864,"units_daily":24564},"kb":859,"sample":{"cols":["local_date","unit_type","unit","day_status","lost_kwh"],"rows":[["2025-04-20","Inverter","inverter_1","output_limited","1581.5"],["2025-04-20","Combiner","2.01","dead","1010.1"],["2025-04-20","Inverter","inverter_2","output_limited","835.4"]]}},"months":[[2107,"Jan 24",0.94,1.015],[2107,"Feb 24",1.032,1.073],[2107,"Mar 24",1.046,1.077],[2107,"Apr 24",1.048,1.105],[2107,"May 24",1.072,1.107],[2107,"Jun 24",1.019,1.08],[2107,"Jul 24",1.031,1.114],[2107,"Aug 24",0.962,1.113],[2107,"Sep 24",0.913,1.08],[2107,"Oct 24",0.967,1.069],[9068,"Jan 24",0.845,0.956],[9068,"Feb 24",0.893,0.99],[9068,"Mar 24",0.936,1.009],[9068,"Apr 24",0.931,1.003],[9068,"May 24",0.976,1.023],[9068,"Jun 24",0.973,1.031],[9068,"Jul 24",0.951,1.03],[9068,"Aug 24",0.947,1.015],[9068,"Sep 24",0.758,1.023],[9068,"Oct 24",0.92,0.982],[9068,"Nov 24",0.933,1.038],[9068,"Dec 24",0.978,1.037],[9068,"Jan 25",0.938,0.976],[9068,"Feb 25",0.889,0.971],[9068,"Mar 25",0.927,0.985],[9068,"Apr 25",0.888,0.982]],"losses":[["Strings and combiners down",515.2],["Inverters off",183.2],["Output held down",103.7],["All trackers off target",56.6],["Single trackers off target",27.9],["Inverter modules off",14.9]],"totals":{"dbt_tests":68,"landing_checks":16,"built":"28 December 2026"}}</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const E = D.edges;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const full = n => n.toLocaleString('en-US');
+const big = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : full(n);
+
+const LANES = [
+  ['Source', 'download'], ['Landing', 'Python'], ['Seeds', 'dbt'], ['Staging', 'dbt'],
+  ['Sun position', 'Python · pvlib'], ['15-minute grid', 'dbt'], ['Equipment', 'dbt · per interval'],
+  ['Equipment', 'dbt · per day'], ['Model', 'Python · pvlib'], ['Performance', 'dbt marts'],
+  ['Health', 'dbt marts'], ['Dashboard', 'Python'],
+];
+
+// One box per asset (files, metadata and seeds are grouped). build.py checks these names
+// against Dagster's asset graph and stops if one is missing.
+const N = {
+  oedi: {lane: 0, col: 1.5, kind: 'ext', label: 'OEDI PVDAQ files', sub: '10 CSVs + metadata', what: 'Outside Dagster · downloaded by hand',
+    desc: 'Solar Data Prize files for systems 2107 and 9068 from the OEDI PVDAQ data lake, with a metadata JSON per system that describes every metric. Dagster shows them in the graph but does not produce them.'},
+  raw_files: {lane: 1, col: 1, step: 0, label: '10 measurement files', sub: 'wide · Parquet', what: 'Python assets · one per CSV',
+    desc: 'Each CSV copied to Parquet with the same columns and values; only the timestamp is parsed. Every run logs row counts, date range, nulls, duplicate timestamps and the source file hash. The 188 MB tracker file is read in chunks to stay within memory.',
+    checks: ['every column ends in a metric ID found in the metadata (one check per file)']},
+  raw_metadata: {lane: 1, col: 2, step: 0, label: 'metadata', sub: '2 JSON copies, flattened', what: 'Python assets · an untouched copy, then a flattened table',
+    desc: 'The JSON is kept byte for byte, then flattened to units, sensor type and aggregation per metric. If the flattening ever has a bug, the copy is still there to rerun from.',
+    checks: ['row count equals metrics in the JSON', 'every metric has every expected field', 'metric IDs unique and match their keys']},
+  seeds: {lane: 2, col: 0, step: 1, label: '6 seeds', sub: 'hand-kept facts & choices', what: 'dbt seeds · CSV files in dbt/seeds/',
+    desc: 'Facts and choices kept by hand, never logic. sensor_roles picks which sensors fill each role, sources records each file\'s interval and timestamp convention, and system_parameters holds every model input with where it came from: metadata, inferred or assumed.'},
+  stg_known_outages: {lane: 3, col: 0, step: 1, what: 'dbt model · staging',
+    desc: 'Annotated outages with local-time windows converted to UTC. A test fails on any seed time that falls in a skipped or repeated daylight-saving hour without an explicit offset.'},
+  stg_measurements: {lane: 3, col: 1, step: 1, long: true, what: 'dbt model · staging · the long table',
+    desc: 'Every reading of every listed sensor, one row each. All cleaning happens here, once, driven by the seeds: unpivot the wide files, null placeholder codes such as 6553.4 volts at night and sensors frozen on one value, convert units, and turn local time into UTC interval starts. raw_value sits beside value, so every change is visible.'},
+  stg_metadata_metrics: {lane: 3, col: 2, step: 1, what: 'dbt model · staging',
+    desc: 'The flattened metadata, typed and renamed. Its units drive the conversions, and its sensor names tell the equipment checks which inverter, module, combiner or tracker a reading belongs to.'},
+  stg_interval_spine_15m: {lane: 3, col: 3, step: 1, label: 'stg_interval_spine_15m', what: 'dbt model · staging',
+    desc: 'Every 15-minute interval from first to last reading, so a missing interval becomes an explicit row downstream instead of an absent one.'},
+  solar_position: {lane: 4, col: 3, step: 2, what: 'Python asset · pvlib',
+    desc: 'Sun elevation, zenith and azimuth at the midpoint of every interval. dbt can\'t run pvlib, so this is its own step between staging and the grid.'},
+  int_outage_intervals: {lane: 5, col: 0, step: 3, what: 'dbt model · intermediate',
+    desc: 'Known outages expanded to the intervals and roles each one touches, so marts exclude exactly what an outage affects.'},
+  int_sensor_15m: {lane: 5, col: 1, step: 3, long: true, what: 'dbt model · intermediate',
+    desc: 'Each sensor on the 15-minute grid. Averaged sensors take the mean of their readings and count them against how many the file should deliver. Hourly weather samples are interpolated to the interval midpoint. The method column says which happened.'},
+  int_role_15m: {lane: 5, col: 2, step: 3, long: true, what: 'dbt model · intermediate',
+    desc: 'One value per role per interval: inverters summed, only when all report; the median of 9068\'s three working thermocouples and of its 224 trackers; a backup irradiance sensor when the primary has a gap.'},
+  int_model_inputs_15m: {lane: 5, col: 3, step: 3, what: 'dbt model · intermediate · back to wide',
+    desc: 'Roles pivoted to columns: one row per plant and interval with irradiance, temperature, wind, tracker angle, power and a completeness flag per input. This is what pvlib reads, and the easiest table to look at by eye.'},
+  int_system_parameters: {lane: 5, col: 4, step: 3, what: 'dbt model · intermediate',
+    desc: 'The parameters seed pivoted to one row per plant. The model step refuses to run if a parameter it needs is missing.'},
+  int_module_status_15m: {lane: 6, col: 0, step: 3, what: 'dbt model · intermediate',
+    desc: 'Whether each of the eight power modules inside 9068\'s two central inverters was producing, off or silent.'},
+  int_inverter_limit_15m: {lane: 6, col: 1, step: 3, what: 'dbt model · intermediate',
+    desc: 'Whether something held an inverter below what its panels could give. An inverter makes less than it could by pushing its panels to a higher voltage, while clouds and dirt cut output without raising the voltage much. If a module was off at the time, the limit is put down to that; otherwise it is a power limit.'},
+  int_inverter_status_15m: {lane: 6, col: 2, step: 3, what: 'dbt model · intermediate',
+    desc: 'What each inverter was doing: producing, off while the sun was up, or not reporting. An off inverter\'s 0 kW is a valid reading, so the status is what marks it.'},
+  int_tracker_status_15m: {lane: 6, col: 3, step: 3, long: true, what: 'dbt model · intermediate',
+    desc: 'Each of 9068\'s 224 trackers against the plant\'s median angle: tracking, misaligned, stuck or silent, and whether its whole block was off at once.'},
+  int_combiner_health_daily: {lane: 7, col: 1, step: 3, what: 'dbt model · intermediate',
+    desc: 'Each of 9068\'s 24 combiner boxes against its own healthy size and the rest of the plant. A healthy combiner moves about 1% from day to day, so a 10% step stands out. Combiner 2.01 produced nothing in all 16 months.'},
+  int_inverter_health_daily: {lane: 7, col: 2, step: 3, what: 'dbt model · intermediate',
+    desc: 'Each inverter\'s day, compared with the other inverters. At 2107 the output drops in steps of a sixth, so the model can count how many of an inverter\'s six strings are working.'},
+  int_inverter_missing_dc_daily: {lane: 7, col: 3, step: 3, label: 'int_inverter_missing_dc', what: 'dbt model · intermediate · int_inverter_missing_dc_daily',
+    desc: 'The share of each inverter\'s panels not producing while it ran, from string counts at 2107 and combiner currents at 9068. One number both plants can share downstream.'},
+  modeled_output: {lane: 8, col: 1, step: 4, sub: 'pvlib · PVWatts', what: 'Python asset · pvlib',
+    desc: 'The expected output. At 2107 the irradiance sensor faces about 14° west of the array, so its reading is split into direct and diffuse light and moved onto the array\'s plane. At 9068 every tracker is put where ideal tracking would point it, and light lost to rows shading each other is removed. Then come cell temperature, DC power and AC power.'},
+  tracker_irradiance_15m: {lane: 8, col: 3, step: 4, long: true, what: 'Python asset · written by the same step as modeled_output',
+    desc: 'How much more or less light each tracker caught at its own angle than at the plant\'s angle. It prices each misaligned tracker in kilowatt-hours.'},
+  fct_inverter_limits_15m: {lane: 9, col: 0, step: 5, what: 'dbt model · mart',
+    desc: 'Every interval in which an inverter was held down, why, and the power lost above the ceiling.'},
+  fct_performance_15m: {lane: 9, col: 1, step: 5, what: 'dbt model · mart',
+    desc: 'Measured against modeled power, with the reason any interval is left out (night, sun below 10°, a known outage, incomplete inputs) and the loss split by equipment.'},
+  fct_performance_daily: {lane: 9, col: 2, step: 5, what: 'dbt model · mart',
+    desc: 'Daily energy and two indexes. The performance index is measured over modeled. The hardware-adjusted index takes equipment losses out first, so what remains points to the panels.'},
+  fct_performance_monthly: {lane: 9, col: 3, step: 5, what: 'dbt model · mart', desc: 'The monthly roll-up behind the charts at the end of this page.'},
+  fct_meter_reconciliation_daily: {lane: 9, col: 4, step: 5, label: 'fct_meter_reconciliation', what: 'dbt model · mart · fct_meter_reconciliation_daily',
+    desc: 'The inverter sum against 2107\'s revenue meter. The inverters read about 1.6% higher, which fits transformer and cable losses, and a test keeps the median ratio in its band. 9068\'s meter readings are unusable, so it has no reconciliation.'},
+  fct_module_health_daily: {lane: 10, col: 0, step: 5, what: 'dbt model · mart', desc: 'Each inverter power module\'s day, with the energy lost while one was off.'},
+  fct_inverter_health_daily: {lane: 10, col: 1, step: 5, what: 'dbt model · mart',
+    desc: 'Each inverter\'s day in one status (healthy, off, strings or combiners down, output limited, module down), with the energy it cost.'},
+  fct_combiner_health_daily: {lane: 10, col: 2, step: 5, what: 'dbt model · mart', desc: 'Each combiner\'s day, with the energy its missing panels cost.'},
+  fct_tracker_health_daily: {lane: 10, col: 3, step: 5, what: 'dbt model · mart', desc: 'Each tracker\'s day, with the energy its pointing cost.'},
+  extracts: {lane: 11, col: 1, step: 6, label: 'dashboard extracts', sub: '6 small Parquet files', what: 'Python asset',
+    desc: 'Daily extracts of the marts, small enough to publish next to the app. The dashboard reads these and never opens the warehouse, so it can\'t block a pipeline run.'},
+  app: {lane: 11, col: 2, kind: 'ext', label: 'Streamlit dashboard', sub: 'status first, then details', what: 'Outside Dagster · dashboard/app.py',
+    desc: 'Shows a status for each part of the plant: green within tolerance, amber or red when it isn\'t, each leading to its details. A healthy plant takes one glance.'},
+};
+
+// Arrows drawn when their box isn't selected; the rest appear on selection.
+const MAIN = new Set(`oedi>raw_files oedi>raw_metadata raw_files>stg_measurements raw_metadata>stg_metadata_metrics
+  seeds>stg_measurements stg_metadata_metrics>stg_measurements seeds>stg_known_outages stg_interval_spine_15m>solar_position
+  stg_known_outages>int_outage_intervals stg_measurements>int_sensor_15m solar_position>int_model_inputs_15m
+  int_sensor_15m>int_role_15m int_role_15m>int_model_inputs_15m int_sensor_15m>int_module_status_15m int_sensor_15m>int_inverter_limit_15m
+  int_sensor_15m>int_inverter_status_15m int_model_inputs_15m>int_tracker_status_15m int_module_status_15m>int_inverter_limit_15m
+  int_inverter_status_15m>int_inverter_limit_15m int_inverter_status_15m>int_inverter_health_daily int_inverter_limit_15m>int_combiner_health_daily
+  int_inverter_health_daily>int_inverter_missing_dc_daily int_inverter_health_daily>int_combiner_health_daily
+  int_tracker_status_15m>tracker_irradiance_15m modeled_output>fct_performance_15m fct_inverter_limits_15m>fct_performance_15m
+  fct_performance_15m>fct_performance_daily fct_performance_daily>fct_performance_monthly fct_performance_15m>fct_module_health_daily
+  fct_performance_15m>fct_inverter_health_daily fct_performance_15m>fct_combiner_health_daily fct_performance_15m>fct_tracker_health_daily
+  fct_inverter_health_daily>extracts extracts>app`.split(/\s+/));
+
+const STEPS = [
+  ['Landing', 'CSVs and metadata to Parquet, with checks'],
+  ['dbt_staging', 'seeds, then one cleaned long table'],
+  ['solar_position', 'pvlib sun angles for every interval'],
+  ['dbt_intermediate', '15-minute grid and equipment status'],
+  ['modeled_output', 'pvlib expected output'],
+  ['dbt_marts', 'performance, losses and health'],
+  ['extracts', 'small files for the dashboard'],
+];
+
+const W = 940, LX = 116, LH = 72, TOP = 4, BW = 156, BH = 42, GAP = (W - LX - 5 * BW) / 4;
+const H = TOP + LANES.length * LH;
+for (const [k, n] of Object.entries(N)) {
+  n.k = k; n.label ||= k;
+  n.x = LX + n.col * (BW + GAP);
+  n.y = TOP + n.lane * LH + (LH - BH) / 2;
+}
+const cx = n => n.x + BW / 2;
+
+function edgePath(a, b) {
+  if (a.lane === b.lane) {
+    if (Math.abs(a.col - b.col) > 1) {
+      const y = a.y + BH, d = y + 22;
+      return `M${cx(a)},${y} C${cx(a)},${d} ${cx(b)},${d} ${cx(b)},${y + 2}`;
+    }
+    const right = a.x < b.x;
+    return `M${right ? a.x + BW : a.x},${a.y + BH / 2} H${right ? b.x - 1 : b.x + BW + 1}`;
+  }
+  const x1 = cx(a), y1 = a.y + BH, x2 = cx(b), y2 = b.y - 2, m = Math.min(60, (y2 - y1) / 2);
+  return `M${x1},${y1} C${x1},${y1 + m} ${x2},${y2 - m} ${x2},${y2}`;
+}
+
+const svg = document.getElementById('graph');
+svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+const head = (id, fill) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${fill}"/></marker>`;
+svg.innerHTML = `<defs>${head('ah', 'currentColor')}${head('ahr', 'var(--red)')}</defs>` +
+  LANES.map(([name, tool], i) => `<g class="lane"><line x1="0" x2="${W}" y1="${TOP + i * LH}" y2="${TOP + i * LH}"/>` +
+    `<text x="0" y="${TOP + i * LH + LH / 2 - 3}">${name}</text><text class="t" x="0" y="${TOP + i * LH + LH / 2 + 13}">${tool}</text></g>`).join('') +
+  E.map(([a, b], i) => `<path class="edge ${MAIN.has(a + '>' + b) ? '' : 'minor'}" id="e${i}" d="${edgePath(N[a], N[b])}" marker-end="url(#ah)"/>`).join('') +
+  Object.values(N).map(n => {
+    const d = D[n.k] || {};
+    const sub = n.sub || `${n.long ? 'long' : 'wide'} · ${big(d.rows)} rows`;
+    const kind = n.kind || (n.what.startsWith('Python') ? 'py' : 'dbt');
+    return `<g class="node ${kind}" id="n-${n.k}" data-k="${n.k}" tabindex="0" role="button" aria-label="${esc(n.label)}">` +
+      `<rect x="${n.x}" y="${n.y}" width="${BW}" height="${BH}" rx="2"/>` +
+      `<text x="${cx(n)}" y="${n.y + 17}" text-anchor="middle">${esc(n.label)}</text>` +
+      `<text class="sub" x="${cx(n)}" y="${n.y + 32}" text-anchor="middle">${esc(sub)}</text></g>`;
+  }).join('');
+
+document.getElementById('steps').innerHTML = STEPS.map(([nm, d], i) =>
+  `<div class="step"><div class="n">${i + 1}</div><div class="nm">${esc(nm)}</div><div class="d">${esc(d)}</div></div>`).join('');
+
+function table(s) {
+  return `<div class="scroll"><table><thead><tr>${s.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
+    s.rows.map(r => `<tr>${r.map(v => `<td class="${v !== '' && !isNaN(v) ? 'num' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('') +
+    `</tbody></table></div>`;
+}
+const cells = pairs => `<div class="stats">${pairs.map(([v, t]) => `<div><strong>${esc(v)}</strong>${esc(t)}</div>`).join('')}</div>`;
+
+function show(k) {
+  const n = N[k], d = D[k] || {};
+  document.querySelectorAll('.node').forEach(g => g.classList.toggle('on', g.dataset.k === k));
+  E.forEach(([a, b], i) => {
+    const el = document.getElementById('e' + i), hot = a === k || b === k;
+    el.classList.toggle('hot', hot);
+    el.setAttribute('marker-end', hot ? 'url(#ahr)' : 'url(#ah)');
+  });
+  document.querySelectorAll('.step').forEach((s, i) => s.classList.toggle('on', i === n.step));
+  const btns = ks => ks.length ? ks.map(x => `<button data-k="${x}">${esc(N[x].label)}</button>`).join('') : '<span>nothing</span>';
+  let stats = '';
+  if (d.files) stats = cells(d.files.map(([t, r, c]) => [big(r), `${t} · ${c} columns`]));
+  else if (d.counts) stats = cells(Object.entries(d.counts).map(([t, c]) => [big(c), t]));
+  else if (d.systems) stats = cells([...d.systems.map(([s, r]) => [full(r), `rows for ${s}`]), [d.cols, 'columns']]);
+  else if (d.rows) stats = cells([[full(d.rows), 'rows'], [d.cols, 'columns']]);
+  const checks = n.checks || d.tests || [];
+  document.getElementById('detail').innerHTML =
+    `<h3>${esc(n.label)}</h3><div class="kind">${esc(n.what)}${n.step != null ? ` · <b>step ${n.step + 1}</b>` : ''}</div>` +
+    `<p>${esc(n.desc)}</p>${stats}` +
+    `<p class="links"><span>Reads from </span>${btns(E.filter(e => e[1] === k).map(e => e[0]))}<br><span>Feeds </span>${btns(E.filter(e => e[0] === k).map(e => e[1]))}</p>` +
+    (d.sample ? `<div class="label">Example rows${k === 'seeds' ? ' (sensor_roles)' : k === 'extracts' ? ' (units_daily)' : k === 'raw_files' ? ' (2107 electrical)' : ''}</div>${table(d.sample)}` : '') +
+    (checks.length ? `<div class="label">${n.checks ? 'Dagster asset checks' : 'dbt tests'}</div><ul class="tests">${checks.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
+}
+
+svg.addEventListener('click', e => { const g = e.target.closest('.node'); if (g) show(g.dataset.k); });
+svg.addEventListener('keydown', e => { const g = e.target.closest('.node'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(g.dataset.k); } });
+document.getElementById('detail').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (b) { show(b.dataset.k); document.getElementById('n-' + b.dataset.k).focus(); }
+});
+
+const bars = (id, rows, red) => {
+  const max = Math.max(...rows.map(r => r[2]));
+  document.getElementById(id).innerHTML = rows.map(([nm, how, v, text], i) =>
+    `<div class="row"><div class="nm">${esc(nm)}${how ? `<span>${esc(how)}</span>` : ''}</div>` +
+    `<div class="bar ${red(i) ? 'long' : ''}"><i style="width:${Math.max(0.4, 100 * v / max).toFixed(2)}%"></i></div><div class="v">${esc(text)}</div></div>`).join('');
+};
+const SH = [
+  ['raw_files', '10 raw files', '1 row per timestamp, 1 column per sensor'], ['stg_measurements', '', '1 row per sensor reading'],
+  ['int_sensor_15m', '', '1 row per sensor per 15 minutes'], ['int_role_15m', '', '1 row per role per 15 minutes'],
+  ['int_model_inputs_15m', '', '1 row per plant per 15 minutes'], ['fct_performance_daily', '', '1 row per plant per day'],
+];
+bars('shape', SH.map(([k, nm, how]) => [nm || k, how, D[k].rows, full(D[k].rows)]), i => N[SH[i][0]].long);
+bars('losses', D.losses.map(([nm, v]) => [nm, '', v, Math.round(v)]), i => D.losses[i][0] === 'Output held down');
+document.getElementById('built').textContent = D.totals.built;
+
+// Monthly results: one chart per plant on the same scale.
+const PL = [[2107, '2107, California, 2024'], [9068, '9068, Colorado, January 2024 to April 2025']];
+document.getElementById('plants').innerHTML = PL.map(([s, t]) => `<div><div class="label">${t}</div><svg id="p${s}" role="img" aria-label="Monthly performance index and hardware-adjusted index for system ${s}"></svg></div>`).join('');
+function plants() {
+  for (const [s] of PL) {
+    const el = document.getElementById('p' + s), w = el.clientWidth, h = 260, rows = D.months.filter(m => m[0] === s);
+    if (!w) continue;
+    const y = v => 14 + (1.15 - v) / 0.45 * (h - 44), x = i => 44 + (i + 0.5) * (w - 48) / rows.length;
+    const every = Math.ceil(rows.length * 48 / (w - 48));
+    el.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    el.innerHTML = [0.7, 0.8, 0.9, 1, 1.1].map(v => `<line x1="40" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 1 ? 'var(--ink)' : 'var(--rule)'}"/><text x="0" y="${y(v) + 4}">${v.toFixed(1)}</text>`).join('') +
+      rows.map(([, m, a, b], i) => `<g><title>${m}: ${a.toFixed(2)} as measured, ${b.toFixed(2)} with equipment losses taken out</title>` +
+        `<rect x="${x(i) - 12}" y="0" width="24" height="${h}" fill="transparent"/>` +
+        `<line x1="${x(i)}" x2="${x(i)}" y1="${y(a)}" y2="${y(b)}" stroke="var(--mute)" stroke-width="2"/>` +
+        `<circle cx="${x(i)}" cy="${y(a)}" r="5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><circle cx="${x(i)}" cy="${y(b)}" r="5.5" fill="var(--red)"/></g>` +
+        (i % every ? '' : `<text x="${x(i)}" y="${h - 6}" text-anchor="${x(i) > w - 26 ? 'end' : 'middle'}">${m}</text>`)).join('');
+  }
+}
+plants();
+const ro = new ResizeObserver(plants);
+ro.observe(document.getElementById('plants'));
+
+show('int_inverter_limit_15m');
+}
+</script>
+</body>
+</html>

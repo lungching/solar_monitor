@@ -28,6 +28,8 @@ dbt_project.prepare_if_dev()
     name="dbt_staging",
 )
 def dbt_staging(context: dg.AssetExecutionContext, dbt: DbtCliResource):
+    # First step to open the warehouse; DuckDB creates the file but not its folder.
+    config.WAREHOUSE_PATH.parent.mkdir(parents=True, exist_ok=True)
     yield from dbt.cli(["build"], context=context).stream()
 
 

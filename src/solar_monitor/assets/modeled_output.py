@@ -283,21 +283,37 @@ def model_system(inputs, p, system, trackers=None):
     return result, tracker_rows
 
 
-@dg.asset(
-    key=dg.AssetKey(["pvlib", "modeled_output"]),
-    deps=[
-        dg.AssetKey(["intermediate", "int_model_inputs_15m"]),
-        dg.AssetKey(["intermediate", "int_system_parameters"]),
-        dg.AssetKey(["intermediate", "int_tracker_status_15m"]),
-        dg.AssetKey(["seeds", "systems"]),
+MODEL_INPUTS = [
+    dg.AssetKey(["intermediate", "int_model_inputs_15m"]),
+    dg.AssetKey(["intermediate", "int_system_parameters"]),
+    dg.AssetKey(["intermediate", "int_tracker_status_15m"]),
+    dg.AssetKey(["seeds", "systems"]),
+]
+
+
+@dg.multi_asset(
+    name="modeled_output",
+    specs=[
+        dg.AssetSpec(
+            key=dg.AssetKey(["pvlib", "modeled_output"]),
+            deps=MODEL_INPUTS,
+            group_name="pvlib",
+            kinds={"python", "duckdb"},
+            description="Array-plane irradiance (GTI-DIRINT from the POA sensor; trackers at the ideal, "
+            "plant and own angles, with row shading), cell temperature, and modeled DC and AC power "
+            "per system and 15-minute interval.",
+        ),
+        dg.AssetSpec(
+            key=dg.AssetKey(["pvlib", "tracker_irradiance_15m"]),
+            deps=MODEL_INPUTS,
+            group_name="pvlib",
+            kinds={"python", "duckdb"},
+            description="Each tracker's effective irradiance relative to a tracker at the plant's angle, "
+            "where its own angle changes it by more than 0.1%.",
+        ),
     ],
-    group_name="pvlib",
-    kinds={"python", "duckdb"},
-    description="Array-plane irradiance (GTI-DIRINT from the POA sensor; trackers at the ideal, "
-    "plant and own angles, with row shading), cell temperature, and modeled DC and AC power per system "
-    "and 15-minute interval. Also pvlib.tracker_irradiance_15m.",
 )
-def modeled_output(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
+def modeled_output(context: dg.AssetExecutionContext):
     with duckdb.connect(str(config.WAREHOUSE_PATH)) as con:
         con.execute("set memory_limit = '1GB'")
         params = con.sql("select * from intermediate.int_system_parameters").df().set_index("system_id")
@@ -372,10 +388,10 @@ def modeled_output(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
     )
     context.log.info(f"\n{summary}")
     meta = lambda column, digits=1: dg.MetadataValue.json(summary[column].round(digits).to_dict())
-    return dg.MaterializeResult(
+    yield dg.MaterializeResult(
+        asset_key=["pvlib", "modeled_output"],
         metadata={
             "row_count": len(result),
-            "tracker_rows": len(tracker_result),
             "intervals_modeled": dg.MetadataValue.json(summary["modeled"].astype(int).to_dict()),
             "modeled_mwh": meta("modeled_mwh"),
             "plant_angle_mwh": meta("plant_angle_mwh"),
@@ -384,4 +400,8 @@ def modeled_output(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
             "sensor_plane_mwh": meta("sensor_plane_mwh"),
             "max_modeled_ac_kw": meta("max_ac_kw"),
         }
+    )
+    yield dg.MaterializeResult(
+        asset_key=["pvlib", "tracker_irradiance_15m"],
+        metadata={"row_count": len(tracker_result)},
     )
