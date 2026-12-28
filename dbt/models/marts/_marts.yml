@@ -30,7 +30,7 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [not_expected, 'off', partly_off, healthy]
+                values: [no_data, idle, 'off', partly_off, healthy]
   - name: fct_combiner_health_daily
     description: Combiner health per combiner per day, with the modeled energy its missing DC cost (decision 30).
     data_tests:

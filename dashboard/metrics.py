@@ -19,6 +19,8 @@ STATUS = {
     # The fault is the combiner's or module's, which has its own row; the inverter is running.
     "combiners_down": ("Healthy", "Running, combiners down"),
     "module_down": ("Healthy", "Running, module off"),
+    "idle": ("Healthy", "Idle, inverter off"),
+    # Amber even when it costs a lot: a limit is usually set on purpose (decision 32).
     "output_limited": ("Reduced", "Output limited"),
     "partly_off": ("Reduced", "Off part of the day"),
     "down": ("Reduced", "Reduced output"),
@@ -42,8 +44,8 @@ EXCLUSIONS = {
 }
 
 
-# A unit without data for this long, while others of its type report, is silent.
-SILENT_DAYS = 14
+# A unit without data for this many days, while others of its type report, is silent.
+SILENT_DAYS = 1
 
 # A tracker that lost less than this in a day was within tolerance: trackers drift past the
 # 10-degree limit for a few minutes on most days. About 1% of a 9068 tracker's daily energy.
@@ -236,7 +238,7 @@ def daylight_use(daily: pd.DataFrame) -> pd.DataFrame:
 OK, WATCH, PROBLEM = "In tolerance", "Watch", "Problem"
 SEVERITY = [OK, WATCH, PROBLEM]
 
-# First values, open to change. Panels: how far the last 30 days' hardware-adjusted index
+# Tolerances (decision 32). Panels: how far the last 30 days' hardware-adjusted index
 # may sit below the system's own typical month before it needs a look. Against the
 # system's own level, not 1.0, because each system's model has its own fixed offset.
 PANEL_WATCH, PANEL_PROBLEM = 0.05, 0.10

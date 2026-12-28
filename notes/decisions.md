@@ -312,16 +312,17 @@ Entries 1 to 8 were made in an earlier claude.ai conversation and recorded here 
   - Evidence (SQL and Markdown pages over DuckDB): adds Node.js and gives less control over custom views.
   - One long page with a hardware section and a panel section: shows every detail all the time, whether or not anything is wrong.
 - **How it gets data:** the Dagster asset `dashboard/extracts` writes daily Parquet extracts of the marts to `data/dashboard/`, and the app reads only those. DuckDB allows one writing process, so an app holding the warehouse open could block a pipeline run.
-- **First tolerances** (in `dashboard/metrics.py`, open to change). They began as judgment calls and were then checked against both plants' history:
+- **Tolerances** (in `dashboard/metrics.py`, agreed 2026-12-28). They began as judgment calls and were then checked against both plants' history:
   - Panels: the last 30 days' hardware-adjusted index against the plant's own typical day, amber from 5% below and red from 10%.
     - Against its own level, because each plant's model has its own offset (2107's index is 1.09).
     - Over 30 days, because a single day is too noisy: one day in ten falls outside about -5% to +4% (2107) or -13% to +7% (9068, before decision 33).
     - The 30-day line is more than 5% low on about 6% of days for each plant and more than 10% low on about 1%, nearly all in winter, when snow and low sun make the index less reliable. Panels wear about 0.5% a year, so this catches dirt or a fault, not aging.
   - Data: usable share of daylight over the last 30 days, amber under 70% and red under 50%. Low sun alone excludes up to 24% of daylight in December, so a healthy winter month reads about 76%. 50% is a round number.
   - Units: red when one is off, dead or stuck on its last graded day; amber when one is reduced. "Reduced" comes from the health checks: a combiner 5% or more below its own level, where healthy ones move about 1% from day to day.
-  - Silent units: amber after 14 days without data while others report. A judgment call, longer than the 3-day logger gaps in the data. A live plant would want a day or less.
+  - Silent units: amber after one day without data while others of their type report (Mike's choice; the first value was 14 days). A gap that hits the whole plant isn't counted here: it shows under data.
+  - Output limits: amber, never red, however much they cost. A limit is probably set for a reason, so it is a prompt to check whether it is set wrong or inefficiently, not an emergency (Mike's reasoning). Turning a unit red above 10% of its expected output was considered and dropped.
   - Trackers count only if they lost at least 1 kWh that day, about 1% of what a tracker's panels make.
-- **Not settled:** the tolerances and where the app is hosted. Hosting needs the extracts published somewhere, since `data/` stays out of the repo.
+- **Not settled:** where the app is hosted. Hosting needs the extracts published somewhere, since `data/` stays out of the repo.
 
 ## 33. Detect output limits and inverter module outages (2026-12-28)
 

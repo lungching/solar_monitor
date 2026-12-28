@@ -62,6 +62,18 @@ def test_silent_unit_is_not_green():
     assert metrics.open_problems(units).Unit.tolist() == ["Inverter 2"]
 
 
+def test_one_missed_day_is_silent():
+    units = pd.concat([unit(["healthy"] * 5, name="inv_01"), unit(["healthy"] * 4 + ["no_data"], name="inv_02")])
+    problems = metrics.open_problems(units)
+    assert problems.Status.tolist() == ["Not reporting"]
+    assert problems.Since[0] == pd.Timestamp("2024-01-05")
+
+
+def test_modules_of_an_inverter_that_is_off_are_not_silent():
+    units = pd.concat([unit(["healthy", "healthy"], "Module", "1.1"), unit(["healthy", "idle"], "Module", "2.1")])
+    assert metrics.unit_check(units, "Module")["status"] == metrics.OK
+
+
 def test_plant_that_stopped_reporting_is_a_data_problem_not_a_unit_problem():
     units = unit(["healthy"] * 5 + ["not_expected"] * 30)
     assert metrics.unit_check(units, "Inverter")["status"] == metrics.OK
